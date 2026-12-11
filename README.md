@@ -1,6 +1,6 @@
 # MotionPick
 
-MotionPick is a Python library for protecting form submissions and studying how people and browser agents respond to the same interface. Its submission gate can accept a request, present a single-use visual CAPTCHA, or ask the caller to retry later. Its experimental correction task measures what happens when a form reports an error. The task and its classifiers run as diagnostics and have no effect on access. [Try the correction task](https://motionpick-correction-trial.vercel.app/reaction)
+MotionPick is a Python library for protecting form submissions and studying how people and browser agents respond to the same interface. Its submission gate can accept a request, present a single-use visual CAPTCHA, or ask the caller to retry later. Its experimental correction task measures what happens when a form reports an error. The task and its classifiers run as diagnostics and have no effect on access. The correction task and optional sharing flow are included in the Python package.
 
 ## Research origins
 
@@ -16,19 +16,19 @@ MotionPick applies that idea to a new question: **does typing rhythm change afte
 
 ## Install
 
-Use Python 3.10 or later. Install [MotionPick 0.5.0 from PyPI](https://pypi.org/project/motionpick/0.5.0/) in your application's virtual environment:
+Use Python 3.10 or later. Install [MotionPick 0.5.1 from PyPI](https://pypi.org/project/motionpick/0.5.1/) in your application's virtual environment:
 
 ```sh
-python -m pip install "motionpick==0.5.0"
+python -m pip install "motionpick==0.5.1"
 ```
 
-You can also install this version from the [GitHub release](https://github.com/mmsa/motionpick/releases/tag/v0.5.0):
+Start the included demo:
 
 ```sh
-python -m pip install "motionpick @ https://github.com/mmsa/motionpick/releases/download/v0.5.0/motionpick-0.5.0-py3-none-any.whl"
+python -m motionpick.demo
 ```
 
-To try it locally, run `python -m motionpick.demo` and open the [demo form](http://127.0.0.1:8080/) or the [correction task](http://127.0.0.1:8080/reaction).
+Open the [local form](http://127.0.0.1:8080/) or the [local correction task](http://127.0.0.1:8080/reaction). Participants can review the timing summary and choose to send it to the person who invited them. The trial runs entirely on your installation.
 
 ## Add MotionPick to an existing app
 
@@ -146,7 +146,7 @@ Without the assets the semantic row shows “Not evaluated” and the ordinary f
 
 ## Two diagnostic layers
 
-For Python scoring, use `python -m pip install "motionpick[classifier]==0.5.0"`. With the GitHub wheel, use `motionpick[classifier]` before the `@` in the install command. Score a downloaded trial locally:
+For Python scoring, use `python -m pip install "motionpick[classifier]==0.5.1"`. Score a downloaded trial locally:
 
 ```python
 import json
