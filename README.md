@@ -1,8 +1,29 @@
 # MotionPick
 
-MotionPick is an experimental visual CAPTCHA for Python. Follow the circled dot while six dots trade places, then choose its final number. The animation loops so a visitor can watch again. The dot is marked by a ring, so recognizing colors is unnecessary.
+MotionPick is a Python library for protecting form submissions and studying how people and browser agents respond to the same interface. Its submission gate can accept a request, present a single-use visual CAPTCHA, or ask the caller to retry later. Its experimental correction task measures what happens when a form reports an error. The task and its classifiers run as diagnostics and have no effect on access. [Try the correction task](https://motionpick-correction-trial.vercel.app/reaction)
 
-Install the library with `python -m pip install motionpick`, then run `python -m motionpick.demo` and open http://127.0.0.1:8080.
+## Research origins
+
+MotionPick builds on a question Mohamed Mostafa Mohamed Sayed Ahmed explored in his May 2018 thesis: **what can a user's behaviour tell us when we also know what was happening in the system?** The thesis developed PMSys using longitudinal data from an online scholarship system. It investigated relationships between user interactions, personality and emotion indicators derived from text, and four system states: idle, down, slow, and error. [Ahmed, *Modelling and Analysing Behaviours and Emotions via Complex User Interactions* (May 2018; posted to arXiv in 2019)](https://arxiv.org/abs/1902.07683)
+
+MotionPick applies that idea to a new question: **does typing rhythm change after a validation error, and does that change help distinguish human-operated sessions from agent-operated ones?** The original study predicted system state. MotionPick's human/agent labels, timing rules, and XGBoost pilot come from separate correction-task trials. The correction task uses timing summaries and click counts; it does not infer a participant's emotion or personality.
+
+## How it works
+
+1. **An ordinary form submission reaches the Python gate.** MotionPick counts recent attempts for a server-selected rate key in SQLite. The application performs its protected action only after an `allow` decision. An optional browser collector can flag repeated patterns in click timing, mouse movement, and typing cadence.
+2. **A challenged visitor follows a dot.** The server highlights one of six dots, animates their movement, and asks where the highlighted dot finished. The visitor picks a number. The server checks the answer against a session-bound, expiring challenge and consumes it after one answer. Further attempts remain subject to the rate limit.
+3. **Researchers can separately run a two-part correction task.** A participant enters a supplied reference. The page reports that the reference expired and asks for a replacement. For each phase the browser measures time to first action, click count, number of typing intervals, median interval, interval spread, and time to submit. The browser compares the two phases and displays a timing-rule verdict with its reason. The participant can download the summaries for offline XGBoost scoring. The export contains no typed characters.
+
+## Quick start
+
+Python 3.10 or later is required. To run the demo from the GitHub release:
+
+```sh
+python -m pip install "motionpick @ https://github.com/mmsa/motionpick/releases/download/v0.4.1/motionpick-0.4.1-py3-none-any.whl"
+python -m motionpick.demo
+```
+
+Open [the local form](http://127.0.0.1:8080/) to try the gate or [the local correction task](http://127.0.0.1:8080/reaction) to compare timing before and after the error. For a source checkout, install with `python -m pip install .`.
 
 ## Use in your app
 
@@ -22,7 +43,7 @@ return show_challenge(result.challenge.id, result.challenge.gif)
 
 The example uses application-specific response helpers. Pass `None` for absent answers and parse the numbered choice as an integer. Preserve the original form data across the challenge round trip. Serve the GIF and form with `Cache-Control: no-store`.
 
-By default, the first three POSTs per actor in a rolling 60-second window pass. The fourth prompts for a CAPTCHA. Each POST uses one attempt, including correct and incorrect answers. A correct answer permits one action. The eighth attempt can complete an outstanding challenge. If it would require another puzzle, MotionPick returns a rate limit immediately. Further submissions receive a retry delay until the oldest attempt expires. Page views and blocked retries consume no additional attempts.
+With interaction checks inactive, the first three POSTs per actor in a rolling 60-second window pass. The fourth prompts for a CAPTCHA. Each POST uses one attempt, including correct and incorrect answers. A correct answer permits one action. The eighth attempt can complete an outstanding challenge. If it would require another puzzle, MotionPick returns a rate limit immediately. Further submissions receive a retry delay until the oldest attempt expires. Page views and blocked retries consume no additional attempts.
 
 Choose a stable server-derived rate key, such as an authenticated account ID. Omitting it groups requests by session, so a new session gets a fresh budget. The localhost demo groups by the direct peer address so clearing cookies does not reset its budget. Shared addresses group multiple visitors. Set the thresholds to fit the action's normal use. Submission frequency always applies. Optionally enable interaction checks on selected forms.
 
@@ -36,27 +57,27 @@ The low-level `issue(session_id)` and `verify(session_id, challenge_id, choice)`
 
 Keep the database outside your public directory. All workers must share the same SQLite file on a local filesystem. The first submission from the issuing session consumes the challenge, including incorrect answers. Unanswered challenges expire, and issuing a challenge prunes expired rows. Use a separate verifier database per protected action if the application has multiple purposes.
 
-## What has been measured?
+## Visual challenge limitations
 
-Human completion rates and browser-agent success rates have yet to be measured. Motion tracking requires context across frames, but software can process the animation too. A random guess succeeds one time in six on average. Rate-limit issuance and protected submissions, and include retries when evaluating effectiveness. This prototype alone is unsuitable for high-stakes access control.
+Population-level human and agent solve rates are unknown. Motion tracking requires context across frames, but software can process the animation too. A random guess succeeds one time in six on average. Rate-limit issuance and protected submissions, and include retries when evaluating effectiveness. This prototype alone is unsuitable for high-stakes access control.
 
 The challenge requires vision and motion tracking. Provide an alternative such as an emailed verification link for visitors who cannot use the animation. The demo is for localhost development.
 
 Run the regression suite with `python -m unittest discover -s tests`.
 
-### Declared-agent route
+## Declared-agent route
 
 The local demo advertises its JSON contract at `GET /api/agent`. Send `{"client":"agent"}` as an application/json POST to the same path to receive a demo receipt. The response identifies the caller as a self-declared agent. The ordinary form classifies its caller as unknown. The browser agent page can save its receipt categories in the tab for comparison with the next ordinary submission.
 
 Use `captcha.submit_agent(server_derived_rate_key)` for an agent-specific operation. Agent traffic has a separate rolling budget of `max_attempts` per `window` and returns a retry delay when exhausted. A declaration provides no authentication or authorization to perform a protected form action.
 
-### Local semantic comparison in the demo
+## Local semantic comparison in the demo
 
 The **Similar meaning (comparison only)** row uses the English Universal Sentence Encoder Lite. The demo loads TensorFlow.js and model weights from the local server. It embeds each submitted message in the tab and compares normalized vectors using cosine similarity. The experimental cutoff is 0.55. Two earlier matches in a rolling minute predict a hold. The cutoff has not been calibrated on real user traffic. The actual submission gate never reads the semantic result.
 
 Only the match count is submitted. The last 32 vectors can remain in session storage until the tab closes; expired entries are discarded on the next comparison. Treat vectors as derived message data. The original message is not stored or posted by the demo.
 
-Set `MOTIONPICK_ENCODER_DIR` before starting the demo to serve these local assets (the default on this machine is `~/Library/Caches/motionpick/use-lite-v1`):
+Set `MOTIONPICK_ENCODER_DIR` before starting the demo to serve these local assets (the default path is `~/Library/Caches/motionpick/use-lite-v1`):
 
 - `tf.min.js` from `@tensorflow/tfjs@4.22.0/dist` and `universal-sentence-encoder.min.js` from `@tensorflow-models/universal-sentence-encoder@1.3.3/dist`, renamed to `use.min.js`.
 - `model.json` and the seven weight files named in its manifest, from the TensorFlow Hub `tensorflow/tfjs-model/universal-sentence-encoder-lite/1/default/1` model.
@@ -64,9 +85,9 @@ Set `MOTIONPICK_ENCODER_DIR` before starting the demo to serve these local asset
 
 Without the assets the semantic row shows “Not evaluated” and the ordinary form remains usable.
 
-### Correction-task classifier (offline diagnostics)
+## Correction-task classifier (offline diagnostics)
 
-Install the optional classifier with `python -m pip install "motionpick[classifier]"`. Score a downloaded trial locally:
+Install the classifier extra with `python -m pip install ".[classifier]"` from a checkout, or use `motionpick[classifier]` in place of `motionpick` before the `@` in the release install command above. Score a downloaded trial locally:
 
 ```python
 import json
