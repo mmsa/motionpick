@@ -14,34 +14,93 @@ MotionPick applies that idea to a new question: **does typing rhythm change afte
 2. **A challenged visitor follows a dot.** The server highlights one of six dots, animates their movement, and asks where the highlighted dot finished. The visitor picks a number. The server checks the answer against a session-bound, expiring challenge and consumes it after one answer. Further attempts remain subject to the rate limit.
 3. **Researchers can separately run a two-part correction task.** A participant enters a supplied reference. The page reports that the reference expired and asks for a replacement. For each phase the browser measures time to first action, click count, number of typing intervals, median interval, interval spread, and time to submit. The browser compares the two phases and displays a timing-rule verdict with its reason. A second layer scores the same summary locally with the bundled XGBoost pilot. Both verdicts are visible, including disagreements. Participants can choose to download and share their timing summaries for research. The export contains no typed characters.
 
-## Quick start
+## Install
 
-Python 3.10 or later is required. To run the demo from the GitHub release:
+Use Python 3.10 or later. Once version 0.5.0 is available on PyPI, install it in your application's virtual environment:
+
+```sh
+python -m pip install "motionpick==0.5.0"
+```
+
+**Current release status:** the PyPI upload is pending. You can install the same version today from the [GitHub release](https://github.com/mmsa/motionpick/releases/tag/v0.5.0):
 
 ```sh
 python -m pip install "motionpick @ https://github.com/mmsa/motionpick/releases/download/v0.5.0/motionpick-0.5.0-py3-none-any.whl"
-python -m motionpick.demo
 ```
 
-Open [the local form](http://127.0.0.1:8080/) to try the gate or [the local correction task](http://127.0.0.1:8080/reaction) to compare timing before and after the error. For a source checkout, install with `python -m pip install .`.
+To try it locally, run `python -m motionpick.demo` and open the [demo form](http://127.0.0.1:8080/) or the [correction task](http://127.0.0.1:8080/reaction).
 
-## Use in your app
+## Add MotionPick to an existing app
+
+Call `gate.submit(session_id, challenge_id, choice, rate_key=actor_id)` once inside your protected POST handler, before it performs the action. On the initial POST, both answer fields are `None`. On the answer POST, supply the challenge ID and the numbered choice as an integer. The result has three possible statuses:
+
+| Status | What your handler does |
+| --- | --- |
+| `allow` | Perform the requested action. |
+| `challenge` | Show the returned GIF and ask the visitor to pick its final position. Submit the answer to the same handler. |
+| `rate_limited` | Return HTTP 429 with `Retry-After` set to `result.retry_after` seconds. |
+
+### Production example with Django
+
+This example protects an existing signed-in user's **Enable compact layout** button. The action is safe to repeat and takes no user input to preserve between requests. It assumes Django authentication, CSRF middleware and database-backed sessions. In a single-host deployment, set `MOTIONPICK_DB` to a persistent file such as `/var/lib/myapp/compact-layout.sqlite3`. Provision its parent directory with write access for every app worker.
+
+In your app's `views.py`:
 
 ```python
+import base64
+import os
+
+from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse
+from django.shortcuts import render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
 from motionpick import MotionPick
 
-captcha = MotionPick("challenges.sqlite", free_attempts=3, max_attempts=8, window=60)
+gate = MotionPick(os.environ["MOTIONPICK_DB"])
 
-# In your protected POST handler, including requests answering a challenge:
-result = captcha.submit(session_id, submitted_challenge_id, choice, rate_key=actor_id)
-if result.status == "allow":
-    return perform_protected_action()
-if result.status == "rate_limited":
-    return too_many_requests(status=429, retry_after=result.retry_after)
-return show_challenge(result.challenge.id, result.challenge.gif)
+@login_required
+@require_POST
+@never_cache
+def enable_compact_layout(request):
+    answer = request.POST.get("choice", "")
+    result = gate.submit(
+        request.session.session_key,
+        request.POST.get("challenge_id"),
+        int(answer) if answer in ("1", "2", "3", "4", "5", "6") else None,
+        rate_key=str(request.user.pk),
+    )
+    if result.status == "rate_limited":
+        return HttpResponse("Try again later.", status=429,
+                            headers={"Retry-After": str(result.retry_after)})
+    if result.status == "challenge":
+        challenge = result.challenge
+        return render(request, "compact_challenge.html", {
+            "challenge_id": challenge.id,
+            "gif": base64.b64encode(challenge.gif).decode("ascii"),
+        })
+
+    request.session["compact_layout"] = True
+    return HttpResponse("Compact layout enabled.")
 ```
 
-The example uses application-specific response helpers. Pass `None` for absent answers and parse the numbered choice as an integer. Preserve the original form data across the challenge round trip. Serve the GIF and form with `Cache-Control: no-store`.
+In `urls.py`, import the view and add `path("settings/compact/", enable_compact_layout, name="enable_compact_layout")` to `urlpatterns`. Point the original button's POST form at that route and include `{% csrf_token %}`. Save this answer form as `templates/compact_challenge.html`:
+
+```html
+<form method="post" action="{% url 'enable_compact_layout' %}">
+  {% csrf_token %}
+  <input type="hidden" name="challenge_id" value="{{ challenge_id }}">
+  <p>Follow the circled dot. Which numbered position does it finish in?</p>
+  <img src="data:image/gif;base64,{{ gif }}" alt="Animated dot-tracking challenge">
+  <div>
+    {% for number in "123456" %}
+      <button type="submit" name="choice" value="{{ number }}">{{ number }}</button>
+    {% endfor %}
+  </div>
+</form>
+```
+
+This template requires your image policy to allow `data:` images. For operations with form data, keep the validated pending operation server-side across the challenge round trip. For anonymous sign-up, use a server-issued session ID and an application-selected abuse-control key appropriate to that endpoint. The two research classifiers are available separately through [the diagnostics API](#two-diagnostic-layers).
 
 With interaction checks inactive, the first three POSTs per actor in a rolling 60-second window pass. The fourth prompts for a CAPTCHA. Each POST uses one attempt, including correct and incorrect answers. A correct answer permits one action. The eighth attempt can complete an outstanding challenge. If it would require another puzzle, MotionPick returns a rate limit immediately. Further submissions receive a retry delay until the oldest attempt expires. Page views and blocked retries consume no additional attempts.
 
@@ -87,7 +146,7 @@ Without the assets the semantic row shows “Not evaluated” and the ordinary f
 
 ## Two diagnostic layers
 
-Install the classifier extra with `python -m pip install ".[classifier]"` from a checkout, or use `motionpick[classifier]` in place of `motionpick` before the `@` in the release install command above. Score a downloaded trial locally:
+For Python scoring, use `python -m pip install "motionpick[classifier]==0.5.0"` once the PyPI release is available. With the GitHub wheel, use `motionpick[classifier]` before the `@` in the install command. Score a downloaded trial locally:
 
 ```python
 import json
