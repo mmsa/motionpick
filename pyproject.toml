@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "motionpick"
-version = "0.5.1"
+version = "0.5.2"
 description = "Experimental motion-tracking CAPTCHA with session-bound verification"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,6 +12,7 @@ license = "MIT"
 dependencies = ["Pillow>=10.1"]
 
 [project.optional-dependencies]
+flask = ["Flask>=3", "xgboost>=2.1,<4", "numpy>=1.24"]
 classifier = ["xgboost>=2.1,<4", "numpy>=1.24"]
 
 [project.urls]
@@ -21,4 +22,4 @@ Repository = "https://github.com/mmsa/motionpick"
 packages = ["motionpick"]
 
 [tool.setuptools.package-data]
-motionpick = ["interaction.js", "repetition.js", "semantic.js", "reaction.js", "reaction.html", "reaction-xgb.json"]
+motionpick = ["templates/motionpick/correction_form.html", "interaction.js", "repetition.js", "semantic.js", "reaction.js", "reaction.html", "reaction-xgb.json"]

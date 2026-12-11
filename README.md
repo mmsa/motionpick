@@ -16,10 +16,10 @@ MotionPick applies that idea to a new question: **does typing rhythm change afte
 
 ## Install
 
-Use Python 3.10 or later. Install [MotionPick 0.5.1 from PyPI](https://pypi.org/project/motionpick/0.5.1/) in your application's virtual environment:
+Use Python 3.10 or later. Install [MotionPick 0.5.2 from PyPI](https://pypi.org/project/motionpick/0.5.2/) in your application's virtual environment:
 
 ```sh
-python -m pip install "motionpick==0.5.1"
+python -m pip install "motionpick==0.5.2"
 ```
 
 Start the included demo:
@@ -29,6 +29,26 @@ python -m motionpick.demo
 ```
 
 Open the [local form](http://127.0.0.1:8080/) or the [local correction task](http://127.0.0.1:8080/reaction). Participants can review the timing summary and choose to send it to the person who invited them. The trial runs entirely on your installation.
+
+## Add a correction form to Flask
+
+Install `python -m pip install "motionpick[flask]"`. This single-field form measures timing around validation errors and displays both diagnostic results on correction.
+
+```python
+from flask import Flask
+from motionpick.flask import correction_form
+
+app = Flask(__name__)
+
+def validate(name):
+    if name.casefold() == "sample north":
+        return "That name is taken. Try another."
+
+app.register_blueprint(correction_form(validate, instructions="Try sample north first."))
+
+if __name__ == "__main__":
+    app.run(port=5050)
+```
 
 ## Add MotionPick to an existing app
 
@@ -146,7 +166,7 @@ Without the assets the semantic row shows “Not evaluated” and the ordinary f
 
 ## Two diagnostic layers
 
-For Python scoring, use `python -m pip install "motionpick[classifier]==0.5.1"`. Score a downloaded trial locally:
+For Python scoring, use `python -m pip install "motionpick[classifier]==0.5.2"`. Score a downloaded trial locally:
 
 ```python
 import json
