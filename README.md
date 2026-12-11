@@ -16,13 +16,13 @@ MotionPick applies that idea to a new question: **does typing rhythm change afte
 
 ## Install
 
-Use Python 3.10 or later. Once version 0.5.0 is available on PyPI, install it in your application's virtual environment:
+Use Python 3.10 or later. Install [MotionPick 0.5.0 from PyPI](https://pypi.org/project/motionpick/0.5.0/) in your application's virtual environment:
 
 ```sh
 python -m pip install "motionpick==0.5.0"
 ```
 
-**Current release status:** the PyPI upload is pending. You can install the same version today from the [GitHub release](https://github.com/mmsa/motionpick/releases/tag/v0.5.0):
+You can also install this version from the [GitHub release](https://github.com/mmsa/motionpick/releases/tag/v0.5.0):
 
 ```sh
 python -m pip install "motionpick @ https://github.com/mmsa/motionpick/releases/download/v0.5.0/motionpick-0.5.0-py3-none-any.whl"
@@ -146,7 +146,7 @@ Without the assets the semantic row shows “Not evaluated” and the ordinary f
 
 ## Two diagnostic layers
 
-For Python scoring, use `python -m pip install "motionpick[classifier]==0.5.0"` once the PyPI release is available. With the GitHub wheel, use `motionpick[classifier]` before the `@` in the install command. Score a downloaded trial locally:
+For Python scoring, use `python -m pip install "motionpick[classifier]==0.5.0"`. With the GitHub wheel, use `motionpick[classifier]` before the `@` in the install command. Score a downloaded trial locally:
 
 ```python
 import json
