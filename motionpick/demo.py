@@ -12,8 +12,10 @@ from . import MotionPick
 
 
 class Handler(BaseHTTPRequestHandler):
-    def page(self, body, cookie=None):
-        self.send_response(HTTPStatus.OK)
+    def page(self, body, cookie=None, status=HTTPStatus.OK, retry_after=None):
+        self.send_response(status)
+        if retry_after:
+            self.send_header("Retry-After", str(retry_after))
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         if cookie:
@@ -25,14 +27,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path != "/":
             return self.send_error(404)
-        session = secrets.token_urlsafe(24)
-        challenge = self.server.captcha.issue(session)
+        cookies = SimpleCookie(self.headers.get("Cookie", ""))
+        session = None if "session" in cookies else secrets.token_urlsafe(24)
+        self.page('<h1>MotionPick demo</h1><form method="post"><button>Submit</button></form>', session)
+
+    def challenge_page(self, challenge):
         image = base64.b64encode(challenge.gif).decode()
         buttons = " ".join(f'<button name="choice" value="{i}">{i}</button>' for i in range(1, 7))
         self.page(f'<h1>Follow the circled dot</h1><p>Which number does it land on? '
                   f'The animation repeats.</p><img alt="Six moving dots" src="data:image/gif;base64,{image}">'
                   f'<form method="post"><input type="hidden" name="id" value="{challenge.id}">'
-                  f'{buttons}</form>', session)
+                  f'{buttons}</form>')
 
     def do_POST(self):
         if self.path != "/":
@@ -43,11 +48,18 @@ class Handler(BaseHTTPRequestHandler):
         data = parse_qs(self.rfile.read(int(size)).decode("ascii", "replace"))
         cookies = SimpleCookie(self.headers.get("Cookie", ""))
         choice = data.get("choice", [""])[0]
-        success = ("session" in cookies and self.server.captcha.verify(
-            cookies["session"].value, data.get("id", [""])[0],
-            int(choice) if choice in list("123456") else 0))
-        self.page(("<p>Passed.</p>" if success else "<p>Challenge failed or expired.</p>")
-                  + '<a href="/">Try a new challenge</a>')
+        if "session" not in cookies or not cookies["session"].value:
+            return self.send_error(400, "Open the form first")
+        result = self.server.captcha.submit(
+            cookies["session"].value, data.get("id", [None])[0],
+            int(choice) if choice in list("123456") else None,
+            rate_key=self.client_address[0])
+        if result.status == "challenge":
+            return self.challenge_page(result.challenge)
+        if result.status == "rate_limited":
+            return self.page(f'<p>Too many attempts. Try again in {result.retry_after} seconds.</p>'
+                             '<a href="/">Back to form</a>', status=429, retry_after=result.retry_after)
+        self.page('<p>Submission accepted.</p><form method="post"><button>Submit again</button></form>')
 
 
 if __name__ == "__main__":

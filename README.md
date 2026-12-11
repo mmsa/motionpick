@@ -9,17 +9,24 @@ Install from a checkout with `python -m pip install .`, then run `python -m moti
 ```python
 from motionpick import MotionPick
 
-captcha = MotionPick("/path/to/private/challenges.sqlite", ttl=120)
+captcha = MotionPick("challenges.sqlite", free_attempts=3, max_attempts=8, window=60)
 
-# Inside the page handler, using the visitor's server-managed session:
-challenge = captcha.issue(session_id)
-# Send challenge.gif as image/gif and challenge.id as a hidden form value.
-# Offer numbered buttons 1 through 6. Send Cache-Control: no-store.
-
-# Inside the protected action handler, parse the submitted choice as an integer:
-if captcha.verify(session_id, submitted_id, choice):
-    perform_protected_action()
+# In your protected POST handler, including requests answering a challenge:
+result = captcha.submit(session_id, submitted_challenge_id, choice, rate_key=actor_id)
+if result.status == "allow":
+    return perform_protected_action()
+if result.status == "rate_limited":
+    return too_many_requests(status=429, retry_after=result.retry_after)
+return show_challenge(result.challenge.id, result.challenge.gif)
 ```
+
+The example uses application-specific response helpers. Pass `None` for absent answers and parse the numbered choice as an integer. Preserve the original form data across the challenge round trip. Serve the GIF and form with `Cache-Control: no-store`.
+
+By default, the first three POSTs per actor in a rolling 60-second window pass. The fourth prompts for a CAPTCHA. Each POST uses one attempt, including correct and incorrect answers. A correct answer permits one action. The eighth attempt can complete an outstanding challenge. If it would require another puzzle, MotionPick returns a rate limit immediately. Further submissions receive a retry delay until the oldest attempt expires. Page views and blocked retries consume no additional attempts.
+
+Choose a stable server-derived rate key, such as an authenticated account ID. Omitting it groups requests by session, so a new session gets a fresh budget. The localhost demo groups by the direct peer address so clearing cookies does not reset its budget. Shared addresses group multiple visitors. Set the thresholds to fit the action's normal use. This gate uses submission frequency alone.
+
+The low-level `issue(session_id)` and `verify(session_id, challenge_id, choice)` methods remain available for integrations with their own throttling. Route protected submissions through `submit` to apply the gate.
 
 Keep the database outside your public directory. All workers must share the same SQLite file on a local filesystem. The first submission from the issuing session consumes the challenge, including incorrect answers. Unanswered challenges expire, and issuing a challenge prunes expired rows. Use a separate verifier database per protected action if the application has multiple purposes.
 
