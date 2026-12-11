@@ -107,13 +107,40 @@ function showResults() {
   el("reason").textContent = explanation;
   if (baseline) el("prior-verdict").textContent = "Prior trial: " + rhythmVerdict(...baseline)[0] + ".";
   const trial = {task: "reaction-v1", run_id: crypto.randomUUID(), phases};
-  el("export").onclick = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(trial)], {type: "application/json"}));
+  const filename = "motionpick-" + trial.run_id + ".json";
+  function download(blob) {
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "motionpick-" + trial.run_id + ".json";
+    link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  el("export").onclick = () => download(new Blob([JSON.stringify(trial)], {type: "application/json"}));
+  const consent = el("consent");
+  const share = el("share");
+  consent.checked = false;
+  share.disabled = true;
+  consent.onchange = () => { share.disabled = !consent.checked; };
+  share.onclick = async () => {
+    if (!consent.checked) return;
+    const contribution = {...trial, operator_self_report: "human", consent: "xgboost-training-evaluation-v1"};
+    const file = new File([JSON.stringify(contribution)], filename, {type: "application/json"});
+    const status = el("share-status");
+    if (navigator.canShare?.({files: [file]})) {
+      try {
+        await navigator.share({files: [file], title: "MotionPick timing summary"});
+        status.textContent = "Share dialog finished.";
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") {
+          status.textContent = "Sharing canceled.";
+          return;
+        }
+      }
+    }
+    download(file);
+    status.textContent = "Attach the downloaded JSON file in a reply to the person who invited you. Downloading alone keeps it on your device.";
   };
   el("report").hidden = false;
   el("next").href = "/reaction#" + encodeURIComponent(JSON.stringify(phases));

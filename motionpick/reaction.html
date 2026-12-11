@@ -8,12 +8,17 @@ td,th{padding:.4rem .7rem;border-bottom:1px solid #ccc;text-align:left} #feedbac
 </style>
 <main><h1>Correction task</h1>
 <p>Type a sample reference, submit it, then respond to one simulated validation error. Use your usual input method.
-This optional trial measures clicks and timing locally. It has no effect on access.</p>
+Your browser measures click counts and typing rhythm locally. Typed characters and key names are never recorded. After the task you can review your summary and choose whether to share it.</p>
 <button id="start">Start trial</button>
 <form id="task" hidden autocomplete="off">
 <p id="feedback" role="status"></p><label>Sample reference <input id="sample" autocomplete="off" spellcheck="false" maxlength="80"></label>
 <button>Submit reference</button></form>
 <section id="report" hidden><h2>Correction task passed</h2><p>You entered the replacement reference correctly.</p><h3>Timing rule: <span id="verdict"></span></h3><p id="reason"></p><p id="prior-verdict"></p><p>XGBoost pilot: <strong id="model-verdict"></strong></p><p>Both layers use the same timing summary. Their results are experimental and have no effect on access.</p><h3>Interaction results</h3><div id="results"></div>
 <p>A dash means there were too few events to measure. Times are rounded to 10 milliseconds.</p>
-<button type="button" id="export">Download timing summary</button> <a id="next">Try the same task and compare</a></section></main>
+<button type="button" id="export">Download timing summary</button> <a id="next">Try the same task and compare</a>
+<h3>Contribute a human trial</h3>
+<p>You can send the person who invited you a file containing the measurements above, a random trial ID, the task version and your research consent. Sharing is optional.</p>
+<label><input type="checkbox" id="consent" autocomplete="off"> I completed this task myself and agree to share this timing summary to train and evaluate MotionPick’s XGBoost classifier.</label>
+<p><button type="button" id="share" disabled>Share my timing summary</button></p>
+<p id="share-status" role="status"></p></section></main>
 <script defer src="/reaction-model.js"></script><script defer src="/reaction.js"></script></html>
