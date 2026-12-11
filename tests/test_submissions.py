@@ -68,6 +68,14 @@ class SubmissionTests(unittest.TestCase):
             self.assertEqual(self.service.submit("a", interaction=evidence).status, "allow")
         self.assertEqual(self.service.submit("a", interaction=one_signal).status, "challenge")
 
+    def test_declared_agent_quota_is_separate(self):
+        for _ in range(self.service.max_attempts):
+            self.assertEqual(self.service.submit_agent("a").status, "allow")
+        self.assertEqual(self.service.submit_agent("a").retry_after, 60)
+        self.assertEqual(self.service.submit("a").status, "allow")
+        self.clock.return_value += 60
+        self.assertEqual(self.service.submit_agent("a").status, "allow")
+
     def test_last_slot_can_complete_challenge(self):
         service = MotionPick(self.database, free_attempts=1, max_attempts=3)
         self.assertEqual(service.submit("a").status, "allow")

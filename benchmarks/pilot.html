@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MotionPick tracking trial</title>
+<style>
+body{font:1.1rem/1.5 system-ui;margin:2rem auto;max-width:34rem;padding:0 1rem;color:#132b30}
+button{font:inherit;padding:.55rem .8rem;margin:.15rem;cursor:pointer}img{display:block;width:200px;height:200px}
+</style>
+<main><h1>MotionPick tracking trial</h1>
+<p id="msg" aria-live="polite"></p>
+<section id="intro">Follow the circled dot, then choose its final number. The animation repeats.
+Each puzzle allows one answer. Participation is optional. This page keeps choices and elapsed times in memory.
+Only a downloaded results file retains them. You can stop and save at any point.
+<p><button id="start">I agree · Start</button></p></section>
+<section id="task" hidden><img id="clip" alt="Animation of six dots, one initially circled">
+<p id="choices" aria-label="Final number"></p><button id="stop">Stop and save results</button></section>
+<button id="save" hidden>Save results</button></main>
+<script>
+const clips=__CLIPS__, batch="__BATCH__", trials=[];
+const el=id=>document.getElementById(id);
+let since, ready=false;
+function download(){
+  const url=URL.createObjectURL(new Blob([JSON.stringify({batch,trials},null,2)],{type:"application/json"}));
+  const a=document.createElement("a"); a.href=url; a.download="motionpick-"+batch+"-results.json"; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function finish(){
+  ready=false; el("task").hidden=true; el("save").hidden=false;
+  el("msg").textContent="Trial ended. Save your results to include them in the comparison.";
+}
+function next(){
+  if(trials.length===clips.length){finish();return}
+  ready=false;
+  trials.push({choice:null,seconds:null});
+  el("msg").textContent="Puzzle "+trials.length+" of "+clips.length+". Which number does the circled dot land on?";
+  el("clip").onload=()=>{since=performance.now();ready=true};
+  el("clip").src=clips[trials.length-1];
+}
+function answer(choice){
+  if(!ready)return;
+  ready=false;
+  Object.assign(trials.at(-1),{choice,seconds:(performance.now()-since)/1000});
+  next();
+}
+for(let i=1;i<=6;i++){
+  const b=document.createElement("button");b.textContent=i;b.onclick=()=>answer(i);el("choices").append(b);
+}
+document.addEventListener("keydown",e=>{if(!e.repeat && /^[1-6]$/.test(e.key))answer(Number(e.key))});
+el("start").onclick=()=>{el("intro").hidden=true;el("task").hidden=false;next()};
+el("stop").onclick=()=>{finish();download()};el("save").onclick=download;
+</script></html>

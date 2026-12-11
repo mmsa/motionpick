@@ -2,7 +2,7 @@
 
 MotionPick is an experimental visual CAPTCHA for Python. Follow the circled dot while six dots trade places, then choose its final number. The animation loops so a visitor can watch again. The dot is marked by a ring, so recognizing colors is unnecessary.
 
-Install from a checkout with `python -m pip install .`, then run `python -m motionpick.demo` and open http://127.0.0.1:8080.
+Install the library with `python -m pip install motionpick`, then run `python -m motionpick.demo` and open http://127.0.0.1:8080.
 
 ## Use in your app
 
@@ -43,3 +43,43 @@ Human completion rates and browser-agent success rates have yet to be measured. 
 The challenge requires vision and motion tracking. Provide an alternative such as an emailed verification link for visitors who cannot use the animation. The demo is for localhost development.
 
 Run the regression suite with `python -m unittest discover -s tests`.
+
+### Declared-agent route
+
+The local demo advertises its JSON contract at `GET /api/agent`. Send `{"client":"agent"}` as an application/json POST to the same path to receive a demo receipt. The response identifies the caller as a self-declared agent. The ordinary form classifies its caller as unknown. The browser agent page can save its receipt categories in the tab for comparison with the next ordinary submission.
+
+Use `captcha.submit_agent(server_derived_rate_key)` for an agent-specific operation. Agent traffic has a separate rolling budget of `max_attempts` per `window` and returns a retry delay when exhausted. A declaration provides no authentication or authorization to perform a protected form action.
+
+### Local semantic comparison in the demo
+
+The **Similar meaning (comparison only)** row uses the English Universal Sentence Encoder Lite. The demo loads TensorFlow.js and model weights from the local server. It embeds each submitted message in the tab and compares normalized vectors using cosine similarity. The experimental cutoff is 0.55. Two earlier matches in a rolling minute predict a hold. The cutoff has not been calibrated on real user traffic. The actual submission gate never reads the semantic result.
+
+Only the match count is submitted. The last 32 vectors can remain in session storage until the tab closes; expired entries are discarded on the next comparison. Treat vectors as derived message data. The original message is not stored or posted by the demo.
+
+Set `MOTIONPICK_ENCODER_DIR` before starting the demo to serve these local assets (the default on this machine is `~/Library/Caches/motionpick/use-lite-v1`):
+
+- `tf.min.js` from `@tensorflow/tfjs@4.22.0/dist` and `universal-sentence-encoder.min.js` from `@tensorflow-models/universal-sentence-encoder@1.3.3/dist`, renamed to `use.min.js`.
+- `model.json` and the seven weight files named in its manifest, from the TensorFlow Hub `tensorflow/tfjs-model/universal-sentence-encoder-lite/1/default/1` model.
+- `vocab.json` from the TensorFlow.js model bucket at `https://storage.googleapis.com/tfjs-models/savedmodel/universal_sentence_encoder/vocab.json`.
+
+Without the assets the semantic row shows “Not evaluated” and the ordinary form remains usable.
+
+### Correction-task classifier (offline diagnostics)
+
+Install the optional classifier with `python -m pip install "motionpick[classifier]"`. Score a downloaded trial locally:
+
+```python
+import json
+from pathlib import Path
+from motionpick.diagnostics import score_reaction
+
+result = score_reaction(json.loads(Path("trial.json").read_text()))
+print(result["label"], result["agent_score"])
+```
+
+The bundled model was fitted on three runs from one person and one agent family. In 12 subsequent trials, XGBoost labeled 1 of 11 agent runs as agent and the one new human run as human. Ten of the agent trials were repeats from the training family. The timing rule flagged those ten and abstained on both new operators. The agent score is uncalibrated. This pilot provides offline diagnostics only.
+
+Complete the local demo at `/reaction` and choose **Download timing summary**. Only the twelve phase measurements, task version and random run ID are exported. Use observed operator provenance to label each exported object with `operator` (`human` or `agent`) and `group` (a stable pseudonym per person or a stable family identifier per agent harness). Concatenate the objects as JSON Lines. Keep repeat sessions in the same group. Do not infer labels from the browser verdict.
+
+With Python 3.10+, Node.js, and XGBoost installed in a research environment, run
+`python benchmarks/reaction_xgb.py runs.jsonl results`. This writes a native XGBoost model and comparison report. The fixed 0.5 threshold is experimental. Predictions on training rows are reported separately. With at least two groups per class, the evaluator compares the rule and XGBoost on the same group-disjoint folds, reporting counts including rule abstentions. With fewer groups, held-out results are unavailable. No predictions affect access or submission policy.

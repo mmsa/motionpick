@@ -5,7 +5,7 @@ import secrets
 import sqlite3
 import time
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from typing import Literal
 
@@ -24,6 +24,7 @@ class Submission:
     status: Literal["allow", "challenge", "rate_limited"]
     challenge: Challenge | None = None
     retry_after: int = 0
+    reason: str = field(default="", compare=False, repr=False)
 
 
 def _binding(session):
@@ -58,6 +59,22 @@ class MotionPick:
             db.execute("CREATE TABLE IF NOT EXISTS motionpick_flag (bucket BLOB PRIMARY KEY, expires REAL)")
             db.execute("CREATE INDEX IF NOT EXISTS motionpick_flag_expiry ON motionpick_flag(expires)")
 
+    def submit_agent(self, rate_key: str) -> Submission:
+        """Admit a declared-agent request to its separate quota, without authenticating it."""
+        bucket = b"agent:" + _binding(rate_key)
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            now = time.time()
+            db.execute("DELETE FROM motionpick_attempt WHERE expires <= ?", (now,))
+            count, oldest = db.execute(
+                "SELECT COUNT(*), MIN(expires) FROM motionpick_attempt WHERE bucket=?",
+                (bucket,)).fetchone()
+            if count >= self.max_attempts:
+                return Submission("rate_limited", retry_after=max(1, math.ceil(oldest - now)),
+                                  reason="Agent quota reached")
+            db.execute("INSERT INTO motionpick_attempt VALUES (?, ?)", (bucket, now + self.window))
+        return Submission("allow", reason="Within agent quota")
+
     def submit(self, session: str, challenge_id: str | None = None, choice: int | None = None,
                *, rate_key: str | None = None, interaction: dict | str | None = None) -> Submission:
         """Call once per protected POST, including answer submissions."""
@@ -72,7 +89,7 @@ class MotionPick:
                 "SELECT COUNT(*), MIN(expires) FROM motionpick_attempt WHERE bucket=?",
                 (bucket,)).fetchone()
             if count >= self.max_attempts:
-                return Submission("rate_limited", retry_after=max(1, math.ceil(oldest - now)))
+                return Submission("rate_limited", retry_after=max(1, math.ceil(oldest - now)), reason="Attempt limit reached")
             db.execute("INSERT INTO motionpick_attempt VALUES (?, ?)", (bucket, now + self.window))
 
             if needs_challenge(interaction):
@@ -81,13 +98,20 @@ class MotionPick:
 
         if challenge_id is not None:
             if self.verify(session, challenge_id, choice):
-                return Submission("allow")
+                return Submission("allow", reason="Correct challenge answer")
         elif count < self.free_attempts and not flagged:
-            return Submission("allow")
+            return Submission("allow", reason="Within free submission allowance")
 
         if count + 1 == self.max_attempts:
-            return Submission("rate_limited", retry_after=max(1, math.ceil(oldest - now)))
-        return Submission("challenge", challenge=self.issue(session))
+            return Submission("rate_limited", retry_after=max(1, math.ceil(oldest - now)), reason="Attempt limit reached")
+        causes = []
+        if challenge_id is not None:
+            causes.append("Invalid or expired answer")
+        if flagged:
+            causes.append("Interaction flag active")
+        if count >= self.free_attempts:
+            causes.append("Free submission allowance used")
+        return Submission("challenge", challenge=self.issue(session), reason=" · ".join(causes))
 
     def issue(self, session: str) -> Challenge:
         binding = _binding(session)
