@@ -13,7 +13,7 @@ This optional trial measures clicks and timing locally. It has no effect on acce
 <form id="task" hidden autocomplete="off">
 <p id="feedback" role="status"></p><label>Sample reference <input id="sample" autocomplete="off" spellcheck="false" maxlength="80"></label>
 <button>Submit reference</button></form>
-<section id="report" hidden><h2>Correction task passed</h2><p>You entered the replacement reference correctly.</p><h3>Typing rhythm verdict: <span id="verdict"></span></h3><p id="reason"></p><p id="prior-verdict"></p><p>Experimental timing rule. Its accuracy has not been measured, and the label has no effect on access.</p><h3>Interaction results</h3><div id="results"></div>
+<section id="report" hidden><h2>Correction task passed</h2><p>You entered the replacement reference correctly.</p><h3>Timing rule: <span id="verdict"></span></h3><p id="reason"></p><p id="prior-verdict"></p><p>XGBoost pilot: <strong id="model-verdict"></strong></p><p>Both layers use the same timing summary. Their results are experimental and have no effect on access.</p><h3>Interaction results</h3><div id="results"></div>
 <p>A dash means there were too few events to measure. Times are rounded to 10 milliseconds.</p>
 <button type="button" id="export">Download timing summary</button> <a id="next">Try the same task and compare</a></section></main>
-<script defer src="/reaction.js"></script></html>
+<script defer src="/reaction-model.js"></script><script defer src="/reaction.js"></script></html>

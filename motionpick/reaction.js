@@ -57,6 +57,24 @@ function rhythmVerdict(before, after) {
   }
   return ["Not enough data", "There were enough intervals to measure, but the change in rhythm was inconclusive."];
 }
+// Inference for the bundled binary logistic model with numeric tree splits.
+function pilotScore(learner, before, after) {
+  const delta = after.map((value, i) =>
+    value === null || before[i] === null ? null : value - before[i]);
+  const features = [...before, ...after, ...delta];
+  const base = Number(String(learner.learner_model_param.base_score).replace(/[\[\]]/g, ""));
+  let margin = Math.log(base / (1 - base));
+  for (const tree of learner.gradient_booster.model.trees) {
+    let node = 0;
+    while (tree.left_children[node] !== -1) {
+      const value = features[tree.split_indices[node]];
+      const left = value === null ? tree.default_left[node] : Math.fround(value) < tree.split_conditions[node];
+      node = left ? tree.left_children[node] : tree.right_children[node];
+    }
+    margin += tree.split_conditions[node];
+  }
+  return 1 / (1 + Math.exp(-margin));
+}
 function showResults() {
   const table = document.createElement("table");
   function row(items, tag) {
@@ -79,6 +97,12 @@ function showResults() {
                                     ...(baseline ? [baseline[0][i],baseline[1][i]] : [])],"td"));
   el("results").append(table);
   const [label, explanation] = rhythmVerdict(...phases);
+  let modelVerdict = "Unavailable";
+  if (typeof reactionModel !== "undefined") {
+    const score = pilotScore(reactionModel.learner, ...phases);
+    modelVerdict = (score >= 0.5 ? "Likely agent" : "Likely human") + " (agent score " + score.toFixed(3) + ")";
+  }
+  el("model-verdict").textContent = modelVerdict;
   el("verdict").textContent = label;
   el("reason").textContent = explanation;
   if (baseline) el("prior-verdict").textContent = "Prior trial: " + rhythmVerdict(...baseline)[0] + ".";

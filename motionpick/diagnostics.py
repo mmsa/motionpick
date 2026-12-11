@@ -37,3 +37,20 @@ def score_reaction(summary: dict) -> dict:
     features = np.concatenate((before, after, after-before)).reshape(1, -1)
     score = float(_model().predict(xgb.DMatrix(features, feature_names=FEATURES))[0])
     return {"label": "agent" if score >= 0.5 else "human", "agent_score": score}
+
+
+def score_layers(summary: dict) -> dict:
+    """Evaluate both diagnostics independently on the same timing export."""
+    model = score_reaction(summary)
+    before, after = summary["phases"]
+    counts = (before[2], after[2])
+    medians = (before[3], after[3])
+    spreads = (before[4], after[4])
+    rule = "inconclusive"
+    if None not in medians + spreads and min(counts) >= 8 and min(medians) > 0:
+        shift = abs(after[3] - before[3])
+        if shift <= 10 and max(spreads) <= 10:
+            rule = "agent"
+        elif shift >= max(30, before[3] * 0.25) and min(spreads) >= 20:
+            rule = "human"
+    return {"timing_rule": rule, "xgboost": model}

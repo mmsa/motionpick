@@ -117,6 +117,12 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(Path(__file__).with_name("reaction.html").read_bytes())
             return
+        if self.path == "/reaction-model.js":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"const reactionModel = " + Path(__file__).with_name("reaction-xgb.json").read_bytes() + b";")
+            return
         if self.path.startswith("/encoder/"):
             name = self.path[len("/encoder/"):]
             if name not in ENCODER_FILES or not (ENCODER_DIR / name).is_file():

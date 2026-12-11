@@ -12,14 +12,14 @@ MotionPick applies that idea to a new question: **does typing rhythm change afte
 
 1. **An ordinary form submission reaches the Python gate.** MotionPick counts recent attempts for a server-selected rate key in SQLite. The application performs its protected action only after an `allow` decision. An optional browser collector can flag repeated patterns in click timing, mouse movement, and typing cadence.
 2. **A challenged visitor follows a dot.** The server highlights one of six dots, animates their movement, and asks where the highlighted dot finished. The visitor picks a number. The server checks the answer against a session-bound, expiring challenge and consumes it after one answer. Further attempts remain subject to the rate limit.
-3. **Researchers can separately run a two-part correction task.** A participant enters a supplied reference. The page reports that the reference expired and asks for a replacement. For each phase the browser measures time to first action, click count, number of typing intervals, median interval, interval spread, and time to submit. The browser compares the two phases and displays a timing-rule verdict with its reason. The participant can download the summaries for offline XGBoost scoring. The export contains no typed characters.
+3. **Researchers can separately run a two-part correction task.** A participant enters a supplied reference. The page reports that the reference expired and asks for a replacement. For each phase the browser measures time to first action, click count, number of typing intervals, median interval, interval spread, and time to submit. The browser compares the two phases and displays a timing-rule verdict with its reason. A second layer scores the same summary locally with the bundled XGBoost pilot. Both verdicts are visible, including disagreements. Participants can choose to download and share their timing summaries for research. The export contains no typed characters.
 
 ## Quick start
 
 Python 3.10 or later is required. To run the demo from the GitHub release:
 
 ```sh
-python -m pip install "motionpick @ https://github.com/mmsa/motionpick/releases/download/v0.4.1/motionpick-0.4.1-py3-none-any.whl"
+python -m pip install "motionpick @ https://github.com/mmsa/motionpick/releases/download/v0.5.0/motionpick-0.5.0-py3-none-any.whl"
 python -m motionpick.demo
 ```
 
@@ -85,20 +85,20 @@ Set `MOTIONPICK_ENCODER_DIR` before starting the demo to serve these local asset
 
 Without the assets the semantic row shows “Not evaluated” and the ordinary form remains usable.
 
-## Correction-task classifier (offline diagnostics)
+## Two diagnostic layers
 
 Install the classifier extra with `python -m pip install ".[classifier]"` from a checkout, or use `motionpick[classifier]` in place of `motionpick` before the `@` in the release install command above. Score a downloaded trial locally:
 
 ```python
 import json
 from pathlib import Path
-from motionpick.diagnostics import score_reaction
+from motionpick.diagnostics import score_layers
 
-result = score_reaction(json.loads(Path("trial.json").read_text()))
-print(result["label"], result["agent_score"])
+result = score_layers(json.loads(Path("trial.json").read_text()))
+print(result["timing_rule"], result["xgboost"])
 ```
 
-The bundled model was fitted on three runs from one person and one agent family. In 12 subsequent trials, XGBoost labeled 1 of 11 agent runs as agent and the one new human run as human. Ten of the agent trials were repeats from the training family. The timing rule flagged those ten and abstained on both new operators. The agent score is uncalibrated. This pilot provides offline diagnostics only.
+The bundled model was fitted on three runs from one person and one agent family. In 12 subsequent trials, XGBoost labeled 1 of 11 agent runs as agent and the one new human run as human. Ten of the agent trials were repeats from the training family. The timing rule flagged those ten and abstained on both new operators. The agent score is uncalibrated. Both layers run independently. A participant can complete the task regardless of either verdict.
 
 Complete the local demo at `/reaction` and choose **Download timing summary**. Only the twelve phase measurements, task version and random run ID are exported. Use observed operator provenance to label each exported object with `operator` (`human` or `agent`) and `group` (a stable pseudonym per person or a stable family identifier per agent harness). Concatenate the objects as JSON Lines. Keep repeat sessions in the same group. Do not infer labels from the browser verdict.
 
