@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "motionpick"
-version = "0.2.0"
+version = "0.3.0"
 description = "Experimental motion-tracking CAPTCHA with session-bound verification"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -16,3 +16,6 @@ Repository = "https://github.com/mmsa/motionpick"
 
 [tool.setuptools]
 packages = ["motionpick"]
+
+[tool.setuptools.package-data]
+motionpick = ["interaction.js"]

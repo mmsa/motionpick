@@ -24,7 +24,13 @@ The example uses application-specific response helpers. Pass `None` for absent a
 
 By default, the first three POSTs per actor in a rolling 60-second window pass. The fourth prompts for a CAPTCHA. Each POST uses one attempt, including correct and incorrect answers. A correct answer permits one action. The eighth attempt can complete an outstanding challenge. If it would require another puzzle, MotionPick returns a rate limit immediately. Further submissions receive a retry delay until the oldest attempt expires. Page views and blocked retries consume no additional attempts.
 
-Choose a stable server-derived rate key, such as an authenticated account ID. Omitting it groups requests by session, so a new session gets a fresh budget. The localhost demo groups by the direct peer address so clearing cookies does not reset its budget. Shared addresses group multiple visitors. Set the thresholds to fit the action's normal use. This gate uses submission frequency alone.
+Choose a stable server-derived rate key, such as an authenticated account ID. Omitting it groups requests by session, so a new session gets a fresh budget. The localhost demo groups by the direct peer address so clearing cookies does not reset its budget. Shared addresses group multiple visitors. Set the thresholds to fit the action's normal use. Submission frequency always applies. Optionally enable interaction checks on selected forms.
+
+### Optional interaction checks
+
+Serve the packaged `motionpick/interaction.js` as a static asset and load it with a deferred script tag. Add `data-motionpick` to the form. For typing rhythm, explicitly mark eligible text inputs (with `type="text"`) or textareas with `data-motionpick-rhythm`. Pass the submitted `motionpick_interaction` field as the `interaction=` keyword to `submit()`. The demo includes a sample field whose contents are never submitted.
+
+The collector sends six aggregate counters for click intervals, repeated mouse steps and keydown cadence. It never reads field values, key names or clipboard contents. Raw coordinates and timestamps are not transmitted. The database stores a temporary flag per rate key and discards the counters. Two sufficiently sampled, highly repetitive signals trigger a challenge for that bucket for one window. A correct answer authorizes one submission. Missing telemetry, touch-only input, autofill and a single unusual signal preserve the ordinary rate policy. These are experimental heuristics. Browser-reported counters can be omitted or fabricated, and human false-positive rates have yet to be measured.
 
 The low-level `issue(session_id)` and `verify(session_id, challenge_id, choice)` methods remain available for integrations with their own throttling. Route protected submissions through `submit` to apply the gate.
 

@@ -52,6 +52,22 @@ class SubmissionTests(unittest.TestCase):
         self.assertEqual(statuses.count("challenge"), 4)
         self.assertEqual(statuses.count("rate_limited"), 9)
 
+    def test_interaction_flags_persist_across_posts(self):
+        summary = dict(clicks=8, fastClicks=8, moves=30, repeatedSteps=30, keys=0, regularKeys=0)
+        challenge = self.service.submit("a", interaction=summary).challenge
+        self.assertIsNotNone(challenge)
+        self.assertEqual(self.service.submit("a").status, "challenge")
+        self.assertEqual(self.service.submit("a", challenge.id, 4).status, "allow")
+        self.assertEqual(self.service.submit("b").status, "allow")
+        self.clock.return_value += 60
+        self.assertEqual(self.service.submit("a").status, "allow")
+
+    def test_sparse_or_invalid_interactions_preserve_rate_policy(self):
+        one_signal = dict(clicks=0, fastClicks=0, moves=0, repeatedSteps=0, keys=20, regularKeys=20)
+        for evidence in (one_signal, "invalid", {"moves": -1}):
+            self.assertEqual(self.service.submit("a", interaction=evidence).status, "allow")
+        self.assertEqual(self.service.submit("a", interaction=one_signal).status, "challenge")
+
     def test_last_slot_can_complete_challenge(self):
         service = MotionPick(self.database, free_attempts=1, max_attempts=3)
         self.assertEqual(service.submit("a").status, "allow")

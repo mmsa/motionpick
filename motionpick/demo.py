@@ -11,6 +11,11 @@ from urllib.parse import parse_qs
 from . import MotionPick
 
 
+FORM = ('<form method="post" data-motionpick><label>Optional typing sample '
+        '<input type="text" data-motionpick-rhythm autocomplete="off"></label> '
+        '<button>Submit</button></form><script defer src="/interaction.js"></script>')
+
+
 class Handler(BaseHTTPRequestHandler):
     def page(self, body, cookie=None, status=HTTPStatus.OK, retry_after=None):
         self.send_response(status)
@@ -25,11 +30,17 @@ class Handler(BaseHTTPRequestHandler):
                           '<title>MotionPick demo</title><main>' + body + '</main>').encode())
 
     def do_GET(self):
+        if self.path == "/interaction.js":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(Path(__file__).with_name("interaction.js").read_bytes())
+            return
         if self.path != "/":
             return self.send_error(404)
         cookies = SimpleCookie(self.headers.get("Cookie", ""))
         session = None if "session" in cookies else secrets.token_urlsafe(24)
-        self.page('<h1>MotionPick demo</h1><form method="post"><button>Submit</button></form>', session)
+        self.page("<h1>MotionPick demo</h1>" + FORM, session)
 
     def challenge_page(self, challenge):
         image = base64.b64encode(challenge.gif).decode()
@@ -53,13 +64,13 @@ class Handler(BaseHTTPRequestHandler):
         result = self.server.captcha.submit(
             cookies["session"].value, data.get("id", [None])[0],
             int(choice) if choice in list("123456") else None,
-            rate_key=self.client_address[0])
+            rate_key=self.client_address[0], interaction=data.get("motionpick_interaction", [None])[0])
         if result.status == "challenge":
             return self.challenge_page(result.challenge)
         if result.status == "rate_limited":
             return self.page(f'<p>Too many attempts. Try again in {result.retry_after} seconds.</p>'
                              '<a href="/">Back to form</a>', status=429, retry_after=result.retry_after)
-        self.page('<p>Submission accepted.</p><form method="post"><button>Submit again</button></form>')
+        self.page("<p>Submission accepted.</p>" + FORM)
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from .animation import render
+from .interaction import needs_challenge
 
 
 @dataclass(frozen=True)
@@ -54,8 +55,11 @@ class MotionPick:
             db.execute("CREATE INDEX IF NOT EXISTS motionpick_bucket ON motionpick_attempt(bucket, expires)")
             db.execute("CREATE INDEX IF NOT EXISTS motionpick_attempt_expiry ON motionpick_attempt(expires)")
 
+            db.execute("CREATE TABLE IF NOT EXISTS motionpick_flag (bucket BLOB PRIMARY KEY, expires REAL)")
+            db.execute("CREATE INDEX IF NOT EXISTS motionpick_flag_expiry ON motionpick_flag(expires)")
+
     def submit(self, session: str, challenge_id: str | None = None, choice: int | None = None,
-               *, rate_key: str | None = None) -> Submission:
+               *, rate_key: str | None = None, interaction: dict | str | None = None) -> Submission:
         """Call once per protected POST, including answer submissions."""
         _binding(session)
         bucket = _binding(session if rate_key is None else rate_key)
@@ -63,6 +67,7 @@ class MotionPick:
             db.execute("BEGIN IMMEDIATE")
             now = time.time()
             db.execute("DELETE FROM motionpick_attempt WHERE expires <= ?", (now,))
+            db.execute("DELETE FROM motionpick_flag WHERE expires <= ?", (now,))
             count, oldest = db.execute(
                 "SELECT COUNT(*), MIN(expires) FROM motionpick_attempt WHERE bucket=?",
                 (bucket,)).fetchone()
@@ -70,10 +75,14 @@ class MotionPick:
                 return Submission("rate_limited", retry_after=max(1, math.ceil(oldest - now)))
             db.execute("INSERT INTO motionpick_attempt VALUES (?, ?)", (bucket, now + self.window))
 
+            if needs_challenge(interaction):
+                db.execute("INSERT OR REPLACE INTO motionpick_flag VALUES (?, ?)", (bucket, now + self.window))
+            flagged = db.execute("SELECT 1 FROM motionpick_flag WHERE bucket=?", (bucket,)).fetchone()
+
         if challenge_id is not None:
             if self.verify(session, challenge_id, choice):
                 return Submission("allow")
-        elif count < self.free_attempts:
+        elif count < self.free_attempts and not flagged:
             return Submission("allow")
 
         if count + 1 == self.max_attempts:
