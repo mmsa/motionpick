@@ -1,0 +1,11 @@
+name: Join the ordinary-form pilot
+description: Try MotionPick on an existing form in diagnostics-only mode.
+title: "Pilot interest"
+body:
+  - type: textarea
+    id: setup
+    attributes:
+      label: What kind of form and stack would you like to try?
+      description: Describe your integration. Keep participant names, receipt IDs, timing records and private form URLs out of this public issue.
+    validations:
+      required: true

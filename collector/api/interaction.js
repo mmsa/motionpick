@@ -1,3 +1,4 @@
+import {admit} from '../lib/quota.js';
 import {put} from '@vercel/blob';
 import assessInteraction from '../../motionpick/assessment.cjs';
 
@@ -18,6 +19,7 @@ export default async function handler(req, res) {
     assessment = assessInteraction(row.counters);
   } catch { return res.status(400).end(); }
   const record = {id: row.id, consent: row.consent, counters: row.counters, assessment, ground_truth: null};
+  if (!await admit(req, res)) return;
   try {
     await put('interactions/' + row.id + '.json', JSON.stringify(record), {
       access: 'private', addRandomSuffix: false, allowOverwrite: false, contentType: 'application/json'

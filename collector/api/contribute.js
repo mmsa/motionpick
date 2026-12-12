@@ -1,3 +1,4 @@
+import {admit} from '../lib/quota.js';
 import { put } from '@vercel/blob';
 
 function validPhase(phase) {
@@ -34,6 +35,7 @@ export default async function contribute(req, res) {
   }
   const record = {task: row.task, run_id: row.run_id, phases: row.phases,
     consent: row.consent, operator_self_report: 'human'};
+  if (!await admit(req, res)) return;
   try {
     await put('contributions/' + row.run_id + '.json', JSON.stringify(record), {
       access: 'private', addRandomSuffix: false, allowOverwrite: false, contentType: 'application/json'

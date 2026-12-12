@@ -24,6 +24,28 @@ This first version is a diagnostic heuristic. Two sufficiently sampled repetitiv
 
 The research attribute enables an unchecked visitor consent box. On an opted-in submission the service recomputes the assessment and saves it with the six aggregate counters, consent version, random submission ID and `ground_truth: null` in the private `interactions/` folder. Assign independently verified labels before supervised training. To keep timing data within your own app, omit the research attribute. For self-hosted JS run `python -m motionpick.assets static` and use `/static/motionpick-assess.js`. No typed characters, field values, key names or raw pointer paths are included in research records.
 
+## Reddit developer pilot
+
+[Join the ordinary-form pilot](https://github.com/mmsa/motionpick/issues/new?template=pilot.yml). Try the assessment on an existing form in diagnostics-only mode. You can start with local results and omit the research-sharing attribute. The host form continues to work when a research contribution fails or hits a quota.
+
+**Validation status:** Zero independently verified people on ordinary forms so far. The false-positive rate is unknown. Correction-task trials and synthetic fixtures are excluded.
+
+### Measure false positives on your own form
+
+Freeze the client version and choose the sessions to evaluate before inspecting verdicts. For example, separately observe a consenting colleague using the real form as usual, or identify a session from your own controlled agent runner. Authentication alone does not verify the operator. Use independent ground truth for a subset, leave the rest unlabeled, and describe how you selected the subset when reporting results. Keep all measurement files private.
+
+Save one ordinary-form assessment per line in `records.jsonl` with a unique `id` and the `assessment` object. Private collector records already have this shape. For local-only deployments, assign your own request ID in the app handler. Maintain a separate `labels.jsonl` in observation order, using the same ID and a stable pseudonym per person or per agent family. The supported evidence values are `observed_person` and `controlled_agent`. Example label format:
+
+```json
+{"id":"example-request","label":"human","operator_group":"participant-A","evidence":"observed_person"}
+```
+
+Run `python -m motionpick.pilot records.jsonl labels.jsonl`. The report includes a confusion table with abstentions, coverage, agent recall, and the fraction of all verified humans flagged as agents with a 95% Wilson interval. The first verified run per person or agent family counts. Missing classes yield null rates. Share aggregate reports only. The interval describes sample uncertainty and cannot correct recruitment bias.
+
+### Hosted pilot limits
+
+The production firewall limits `/api/` to 10 requests per IP per minute and restricts collector requests to the canonical hostname. Both intake routes share a private monthly reservation ledger. Limits are 5 accepted reservations per minute and 30 per UTC day per reported origin, with 500 total per UTC month. Missing or opaque origins share a bucket. Origins are accounting hints; the shared cap applies regardless of origin. Reservations precede writes and failed record writes can consume a reservation. Throttling returns HTTP 429; ledger failure or contention fails closed with 503. The cap covers accepted research writes, not all infrastructure requests or charges.
+
 ## Research origins
 
 MotionPick builds on a question Mohamed Mostafa Mohamed Sayed Ahmed explored in his May 2018 thesis: **what can a user's behaviour tell us when we also know what was happening in the system?** The thesis developed PMSys using longitudinal data from an online scholarship system. It investigated relationships between user interactions, personality and emotion indicators derived from text, and four system states: idle, down, slow, and error. [Ahmed, *Modelling and Analysing Behaviours and Emotions via Complex User Interactions* (May 2018; posted to arXiv in 2019)](https://arxiv.org/abs/1902.07683)
@@ -38,10 +60,10 @@ MotionPick applies that idea to a new question: **does typing rhythm change afte
 
 ## Install
 
-Use Python 3.10 or later. Install [MotionPick 0.6.0 from PyPI](https://pypi.org/project/motionpick/0.6.0/) in your application's virtual environment:
+Use Python 3.10 or later. Install [MotionPick 0.6.1 from PyPI](https://pypi.org/project/motionpick/0.6.1/) in your application's virtual environment:
 
 ```sh
-python -m pip install "motionpick==0.6.0"
+python -m pip install "motionpick==0.6.1"
 ```
 
 Start the included demo:
@@ -57,7 +79,7 @@ Open the [local form](http://127.0.0.1:8080/) or the [local correction task](htt
 Install the scoring extra and copy the bundled browser asset into the directory your app serves as `/static/`:
 
 ```sh
-python -m pip install "motionpick[classifier]==0.6.0"
+python -m pip install "motionpick[classifier]==0.6.1"
 python -m motionpick.assets static
 ```
 
@@ -248,7 +270,7 @@ Without the assets the semantic row shows “Not evaluated” and the ordinary f
 
 ## Two diagnostic layers
 
-For Python scoring, use `python -m pip install "motionpick[classifier]==0.6.0"`. Score a downloaded trial locally:
+For Python scoring, use `python -m pip install "motionpick[classifier]==0.6.1"`. Score a downloaded trial locally:
 
 ```python
 import json
