@@ -2,6 +2,28 @@
 
 MotionPick is a Python library for protecting form submissions and studying how people and browser agents respond to the same interface. Its submission gate can accept a request, present a single-use visual CAPTCHA, or ask the caller to retry later. Its experimental correction task measures what happens when a form reports an error. The task and its classifiers run as diagnostics and have no effect on access. The correction task and optional sharing flow are included in the Python package.
 
+## Assess ordinary submissions
+
+Load this client on a page with an existing form. It measures ordinary clicks, pointer movements and typing intervals while the visitor uses the app. No correction task is needed.
+
+```html
+<script defer src="https://motionpick-correction-trial.vercel.app/client/0.6.0/assess.js"
+        data-form="#signup" data-research-sharing="true"></script>
+```
+
+```js
+document.querySelector("#signup").addEventListener("motionpick:assessment", event => {
+  const {verdict, justification, signals} = event.detail;
+  console.log(verdict, justification, signals);
+});
+```
+
+Native submit and `requestSubmit()` emit the event. For a snapshot, call `MotionPick.assess(form)`. On a native form POST or `new FormData(form)`, Flask apps can also call `motionpick.interaction.assess_interaction(request.form.get("motionpick_interaction"))`. The result includes a version, a verdict, an explanation and counts per signal.
+
+This first version is a diagnostic heuristic. Two sufficiently sampled repetitive signals yield `agent_like`; two varied signals and no repetitive signal yield `human_like`; other cases yield `inconclusive`. These labels describe observed patterns and do not establish identity. Developers can validate the heuristic on labeled traffic from their own application.
+
+The research attribute enables an unchecked visitor consent box. On an opted-in submission the service recomputes the assessment and saves it with the six aggregate counters, consent version, random submission ID and `ground_truth: null` in the private `interactions/` folder. Assign independently verified labels before supervised training. To keep timing data within your own app, omit the research attribute. For self-hosted JS run `python -m motionpick.assets static` and use `/static/motionpick-assess.js`. No typed characters, field values, key names or raw pointer paths are included in research records.
+
 ## Research origins
 
 MotionPick builds on a question Mohamed Mostafa Mohamed Sayed Ahmed explored in his May 2018 thesis: **what can a user's behaviour tell us when we also know what was happening in the system?** The thesis developed PMSys using longitudinal data from an online scholarship system. It investigated relationships between user interactions, personality and emotion indicators derived from text, and four system states: idle, down, slow, and error. [Ahmed, *Modelling and Analysing Behaviours and Emotions via Complex User Interactions* (May 2018; posted to arXiv in 2019)](https://arxiv.org/abs/1902.07683)
@@ -16,10 +38,10 @@ MotionPick applies that idea to a new question: **does typing rhythm change afte
 
 ## Install
 
-Use Python 3.10 or later. Install [MotionPick 0.5.5 from PyPI](https://pypi.org/project/motionpick/0.5.5/) in your application's virtual environment:
+Use Python 3.10 or later. Install [MotionPick 0.6.0 from PyPI](https://pypi.org/project/motionpick/0.6.0/) in your application's virtual environment:
 
 ```sh
-python -m pip install "motionpick==0.5.5"
+python -m pip install "motionpick==0.6.0"
 ```
 
 Start the included demo:
@@ -35,7 +57,7 @@ Open the [local form](http://127.0.0.1:8080/) or the [local correction task](htt
 Install the scoring extra and copy the bundled browser asset into the directory your app serves as `/static/`:
 
 ```sh
-python -m pip install "motionpick[classifier]==0.5.5"
+python -m pip install "motionpick[classifier]==0.6.0"
 python -m motionpick.assets static
 ```
 
@@ -226,7 +248,7 @@ Without the assets the semantic row shows “Not evaluated” and the ordinary f
 
 ## Two diagnostic layers
 
-For Python scoring, use `python -m pip install "motionpick[classifier]==0.5.5"`. Score a downloaded trial locally:
+For Python scoring, use `python -m pip install "motionpick[classifier]==0.6.0"`. Score a downloaded trial locally:
 
 ```python
 import json
@@ -237,7 +259,7 @@ result = score_layers(json.loads(Path("trial.json").read_text()))
 print(result["timing_rule"], result["xgboost"])
 ```
 
-The bundled model was fitted on three runs from one person and one agent family. In 12 subsequent trials, XGBoost labeled 1 of 11 agent runs as agent and the one new human run as human. Ten of the agent trials were repeats from the training family. The timing rule flagged those ten and abstained on both new operators. The agent score is uncalibrated. Both layers run independently. A participant can complete the task regardless of either verdict.
+The bundled model was fitted on three runs from one person and one agent family. In 12 subsequent trials, XGBoost labeled 1 of 11 agent runs as agent and the repeat human run as human. Ten of the agent trials were repeats from the training family. The timing rule flagged those ten and abstained on the human repeat and the Apple agent. The agent score is uncalibrated. Both layers run independently. A participant can complete the task regardless of either verdict.
 
 Complete the local demo at `/reaction` and choose **Download timing summary**. Only the twelve phase measurements, task version and random run ID are exported. Use observed operator provenance to label each exported object with `operator` (`human` or `agent`) and `group` (a stable pseudonym per person or a stable family identifier per agent harness). Concatenate the objects as JSON Lines. Keep repeat sessions in the same group. Do not infer labels from the browser verdict.
 
