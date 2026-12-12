@@ -15,14 +15,7 @@ def _model():
     return model
 
 
-def score_reaction(summary: dict) -> dict:
-    """Return a diagnostic label and uncalibrated agent score for an exported run."""
-    import numpy as np
-    import xgboost as xgb
-
-    if not isinstance(summary, dict) or summary.get("task") != "reaction-v1":
-        raise ValueError("Expected a reaction-v1 timing export")
-    phases = summary.get("phases")
+def _validate_phases(phases):
     if not isinstance(phases, list) or len(phases) != 2:
         raise ValueError("Expected initial and correction phases")
     for phase in phases:
@@ -33,6 +26,17 @@ def score_reaction(summary: dict) -> dict:
                 continue
             if type(value) is not int or not 0 <= value <= 2**53-1:
                 raise ValueError("Invalid phase measurement")
+
+
+def score_reaction(summary: dict) -> dict:
+    """Return a diagnostic label and uncalibrated agent score for an exported run."""
+    import numpy as np
+    import xgboost as xgb
+
+    if not isinstance(summary, dict) or summary.get("task") != "reaction-v1":
+        raise ValueError("Expected a reaction-v1 timing export")
+    phases = summary.get("phases")
+    _validate_phases(phases)
     before, after = np.asarray(phases, dtype=float)
     features = np.concatenate((before, after, after-before)).reshape(1, -1)
     score = float(_model().predict(xgb.DMatrix(features, feature_names=FEATURES))[0])

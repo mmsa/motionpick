@@ -16,10 +16,10 @@ MotionPick applies that idea to a new question: **does typing rhythm change afte
 
 ## Install
 
-Use Python 3.10 or later. Install [MotionPick 0.5.3 from PyPI](https://pypi.org/project/motionpick/0.5.3/) in your application's virtual environment:
+Use Python 3.10 or later. Install [MotionPick 0.5.4 from PyPI](https://pypi.org/project/motionpick/0.5.4/) in your application's virtual environment:
 
 ```sh
-python -m pip install "motionpick==0.5.3"
+python -m pip install "motionpick==0.5.4"
 ```
 
 Start the included demo:
@@ -35,7 +35,7 @@ Open the [local form](http://127.0.0.1:8080/) or the [local correction task](htt
 Install the scoring extra and copy the bundled browser asset into the directory your app serves as `/static/`:
 
 ```sh
-python -m pip install "motionpick[classifier]==0.5.3"
+python -m pip install "motionpick[classifier]==0.5.4"
 python -m motionpick.assets static
 ```
 
@@ -62,6 +62,33 @@ diagnostics = score_form(request.form)  # Flask. In Django, pass request.POST.
 Continue your normal validation and sign-up flow. A first-try submission or missing collector field returns `None`. A measured correction returns the timing rule and the model verdict. The collector works when the error is displayed on the same form element, including after an AJAX validation response. It appends the summary to a native POST or `new FormData(form)`. Full-page error reloads discard the in-memory first phase. Apps posting JSON can include the fields from `Object.fromEntries(new FormData(form))` and pass the parsed mapping to `score_form`.
 
 The collector reads typing intervals on text, email and search inputs and textareas. It never reads key names, field values or passwords. It sends aggregate measurements with the form to your own server. The browser keeps up to 256 recent intervals per phase for its median and spread. These experimental diagnostics are independent of submission policy.
+
+### Optional contributions to MotionPick research
+
+For a browser-only integration, load the hosted, versioned collector. The app needs no Python service for contributions:
+
+```html
+<script defer src="https://motionpick-correction-trial.vercel.app/client/0.5.4/correction.js"
+        data-form="#signup" data-research-sharing="true"></script>
+```
+
+Call `window.MotionPick?.markError(document.querySelector("#signup"))` when showing a same-page error. The client then offers an unchecked research checkbox. On resubmission it sends the timing summary directly to MotionPick only if checked. If the app submits with JavaScript, use a submit button or `form.requestSubmit()` so the browser fires a submit event. Omit the research attribute to disable the invitation. Use HTTPS. Sites with a restrictive CSP must allow the MotionPick origin in `script-src` and `connect-src`. A failed research request has no effect on the host form. Hosting the versioned JS therefore receives an ordinary asset request even when a visitor declines; self-host the packaged asset to avoid that request.
+
+Alternatively, offer the invitation on a completion page using Python. Choose one invitation flow per form.
+
+Research sharing is off by default. To offer it on the bundled Flask form, pass
+`research_sharing=True` to `correction_form(...)`. For an existing app, render a separate invitation on the successful submission page:
+
+```python
+from motionpick.contributions import research_invitation
+
+invitation = research_invitation(request.form, enabled=True)
+return render_template("thanks.html", invitation=invitation)
+```
+
+Place `{{ invitation | safe }}` outside other forms in your Flask template. Only mark the HTML produced by this helper as safe. It returns an empty string when disabled or when there is no valid correction summary. If your app restricts HTML form destinations with CSP, include `https://motionpick-correction-trial.vercel.app` in its `form-action` directive to enable sending.
+
+After completing the app's form, the participant can check an initially empty consent box and press **Send timing summary**. The button submits a separate form directly to the maintainer’s HTTPS collector and opens a receipt. Each contribution includes the twelve aggregate measurements, task version, random trial ID, consent version and a self-reported human label. Original form fields, key names, per-key timestamps, account IDs and model predictions are excluded. The receiver stores contributions in the maintainer’s private Vercel Blob store. As with any HTTPS service, the host processes network metadata such as the sender’s IP address. Provider request logs are separate from the stored research records. Training and independent label verification are separate steps.
 
 ## Add a correction form to Flask
 
@@ -199,7 +226,7 @@ Without the assets the semantic row shows “Not evaluated” and the ordinary f
 
 ## Two diagnostic layers
 
-For Python scoring, use `python -m pip install "motionpick[classifier]==0.5.3"`. Score a downloaded trial locally:
+For Python scoring, use `python -m pip install "motionpick[classifier]==0.5.4"`. Score a downloaded trial locally:
 
 ```python
 import json

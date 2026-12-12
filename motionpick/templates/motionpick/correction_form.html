@@ -5,7 +5,7 @@
 This form measures interaction timing.</p>
 <form method="post"><label>{{ label }} <input type="text" required maxlength="60" autocomplete="off"></label>
 <button>Submit</button></form>
-<p id="status" role="status"></p><pre id="report"></pre></main>
+<p id="status" role="status"></p><pre id="report"></pre><div id="research"></div></main>
 <script>
 (() => {
   const form = document.querySelector('form');
@@ -65,6 +65,9 @@ This form measures interaction timing.</p>
         return;
       }
       if (!response.ok) return;
+      if (data.research_invitation) {
+        document.getElementById('research').innerHTML = data.research_invitation;
+      }
       form.hidden = true;
       field.value = '';
       if (data.diagnostics) {

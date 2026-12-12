@@ -1,6 +1,8 @@
 // Load once with defer and data-form pointing to your form.
 (() => {
-  const selector = document.currentScript.dataset.form;
+  const config = document.currentScript.dataset;
+  const selector = config.form;
+  const researchEnabled = config.researchSharing === 'true';
   const form = selector && document.querySelector(selector);
   if (!(form instanceof HTMLFormElement)) return;
 
@@ -51,13 +53,67 @@
       sorted.length >= 4 ? round(quantile(.75) - quantile(.25)) : null,
       round(performance.now() - phase.start)];
   }
-  form.addEventListener('submit', () => { submitted = summary(); }, true);
+  let invitation;
+  let pending = false;
+  let sent = false;
+  let runId;
+
+  function offerSharing() {
+    if (!researchEnabled || invitation || !window.isSecureContext) return;
+    const label = document.createElement('label');
+    const choice = document.createElement('input');
+    choice.type = 'checkbox';
+    choice.autocomplete = 'off';
+    choice.checked = false;
+    // No name: the host app's form does not receive the research consent field.
+    label.append(choice, ' Optional: I completed this myself and agree to send my before/after timing summary to the MotionPick maintainer to train and evaluate the model when I resubmit. Includes timing, click counts and a random trial ID. Excludes typed text and key names.');
+    const status = document.createElement('small');
+    status.setAttribute('role', 'status');
+    label.append(status);
+    form.insertAdjacentElement('afterend', label);
+    invitation = {label, choice, status};
+  }
+
+  async function contribute(after) {
+    const offered = invitation;
+    if (!offered?.choice.checked || !before || pending || sent) return;
+    pending = true;
+    try {
+      runId ??= crypto.randomUUID();
+      const contribution = {task: 'reaction-v1', run_id: runId, phases: [before, after],
+        consent: 'model-training-evaluation-v1'};
+      const response = await fetch('https://motionpick-correction-trial.vercel.app/api/contribute', {
+        method: 'POST', keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer',
+        body: new URLSearchParams({agreement: 'human-v1', summary: JSON.stringify(contribution)})
+      });
+      if (!response.ok) throw new Error('Contribution unavailable');
+      if (invitation === offered) {
+        sent = true;
+        offered.choice.disabled = true;
+        offered.status.textContent = ' Timing summary shared.';
+      }
+    } catch {
+      offered.status.textContent = ' Sharing could not be confirmed.';
+    } finally {
+      pending = false;
+    }
+  }
+
+  form.addEventListener('submit', () => {
+    submitted = summary();
+    if (researchEnabled) void contribute(submitted);
+  }, true);
   forms.set(form, () => {
     before = submitted ?? summary();
+    offerSharing();
     submitted = undefined;
     phase = start();
   });
   form.addEventListener('reset', () => {
+    invitation?.label.remove();
+    invitation = undefined;
+    runId = undefined;
+    sent = false;
     before = submitted = undefined;
     phase = start();
   });
