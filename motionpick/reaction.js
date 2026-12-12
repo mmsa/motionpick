@@ -122,8 +122,31 @@ function showResults() {
   consent.checked = false;
   share.disabled = true;
   consent.onchange = () => { share.disabled = !consent.checked; };
+  let saved = false;
+  const hosted = document.body.hasAttribute("data-research-collector");
   share.onclick = async () => {
-    if (!consent.checked) return;
+    if (!consent.checked || saved) return;
+    if (hosted) {
+      const status = el("share-status");
+      consent.disabled = share.disabled = true;
+      status.textContent = "Saving…";
+      try {
+        const response = await fetch("/api/contribute", {
+          method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
+          body: new URLSearchParams({agreement: "human-v1", summary: JSON.stringify({
+            ...trial, consent: "model-training-evaluation-v1"
+          })})
+        });
+        if (response.status !== 201) throw new Error("Save failed");
+        saved = true;
+        status.textContent = "Saved privately. Your record: contributions/" + trial.run_id + ".json";
+      } catch {
+        status.textContent = "Could not confirm the save. Your trial ID is " + trial.run_id + ".";
+        consent.disabled = false;
+        share.disabled = !consent.checked;
+      }
+      return;
+    }
     const contribution = {...trial, operator_self_report: "human", consent: "xgboost-training-evaluation-v1"};
     const file = new File([JSON.stringify(contribution)], filename, {type: "application/json"});
     const status = el("share-status");
