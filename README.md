@@ -16,10 +16,10 @@ MotionPick applies that idea to a new question: **does typing rhythm change afte
 
 ## Install
 
-Use Python 3.10 or later. Install [MotionPick 0.5.2 from PyPI](https://pypi.org/project/motionpick/0.5.2/) in your application's virtual environment:
+Use Python 3.10 or later. Install [MotionPick 0.5.3 from PyPI](https://pypi.org/project/motionpick/0.5.3/) in your application's virtual environment:
 
 ```sh
-python -m pip install "motionpick==0.5.2"
+python -m pip install "motionpick==0.5.3"
 ```
 
 Start the included demo:
@@ -29,6 +29,39 @@ python -m motionpick.demo
 ```
 
 Open the [local form](http://127.0.0.1:8080/) or the [local correction task](http://127.0.0.1:8080/reaction). Participants can review the timing summary and choose to send it to the person who invited them. The trial runs entirely on your installation.
+
+## Add diagnostics to an existing form
+
+Install the scoring extra and copy the bundled browser asset into the directory your app serves as `/static/`:
+
+```sh
+python -m pip install "motionpick[classifier]==0.5.3"
+python -m motionpick.assets static
+```
+
+For an existing POST form with `id="signup"`, add one tag:
+
+```html
+<script defer src="/static/motionpick-correction.js" data-form="#signup"></script>
+```
+
+In the existing validation branch that displays an error, call:
+
+```js
+window.MotionPick?.markError(document.querySelector("#signup"));
+```
+
+In the Python POST handler, read the optional diagnostic result:
+
+```python
+from motionpick.diagnostics import score_form
+
+diagnostics = score_form(request.form)  # Flask. In Django, pass request.POST.
+```
+
+Continue your normal validation and sign-up flow. A first-try submission or missing collector field returns `None`. A measured correction returns the timing rule and the model verdict. The collector works when the error is displayed on the same form element, including after an AJAX validation response. It appends the summary to a native POST or `new FormData(form)`. Full-page error reloads discard the in-memory first phase. Apps posting JSON can include the fields from `Object.fromEntries(new FormData(form))` and pass the parsed mapping to `score_form`.
+
+The collector reads typing intervals on text, email and search inputs and textareas. It never reads key names, field values or passwords. It sends aggregate measurements with the form to your own server. The browser keeps up to 256 recent intervals per phase for its median and spread. These experimental diagnostics are independent of submission policy.
 
 ## Add a correction form to Flask
 
@@ -166,7 +199,7 @@ Without the assets the semantic row shows “Not evaluated” and the ordinary f
 
 ## Two diagnostic layers
 
-For Python scoring, use `python -m pip install "motionpick[classifier]==0.5.2"`. Score a downloaded trial locally:
+For Python scoring, use `python -m pip install "motionpick[classifier]==0.5.3"`. Score a downloaded trial locally:
 
 ```python
 import json

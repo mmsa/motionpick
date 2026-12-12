@@ -54,3 +54,21 @@ def score_layers(summary: dict) -> dict:
         elif shift >= max(30, before[3] * 0.25) and min(spreads) >= 20:
             rule = "human"
     return {"timing_rule": rule, "xgboost": model}
+
+
+def score_form(form_data):
+    """Score the optional collector field in parsed POST data, or return None."""
+    import json
+    import logging
+
+    raw = form_data.get("motionpick_correction")
+    if not isinstance(raw, str) or len(raw) > 512:
+        return None
+    try:
+        phases = json.loads(raw)
+        return score_layers({"task": "reaction-v1", "phases": phases})
+    except (ValueError, RecursionError):
+        return None
+    except (ImportError, OSError, RuntimeError):
+        logging.getLogger(__name__).warning("MotionPick correction scorer unavailable")
+        return None
