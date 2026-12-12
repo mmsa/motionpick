@@ -71,10 +71,9 @@ This form measures interaction timing.</p>
       form.hidden = true;
       field.value = '';
       if (data.diagnostics) {
-        const d = data.diagnostics;
-        report.textContent = 'Timing rule: ' + d.timing_rule +
-          '\nModel verdict: ' + d.xgboost.label +
-          '\nAgent score (uncalibrated): ' + d.xgboost.agent_score.toFixed(3);
+        const patterns = {agent: 'Highly regular timing', human: 'Rhythm changed', inconclusive: 'Inconclusive'};
+        report.textContent = 'Timing rule: ' + patterns[data.diagnostics.timing_rule] +
+          '. The pilot has insufficient evidence to identify the operator.';
       } else {
         report.textContent = initial ? 'Diagnostics unavailable.' : 'No correction was needed.';
       }

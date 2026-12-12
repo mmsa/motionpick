@@ -12,14 +12,14 @@ MotionPick applies that idea to a new question: **does typing rhythm change afte
 
 1. **An ordinary form submission reaches the Python gate.** MotionPick counts recent attempts for a server-selected rate key in SQLite. The application performs its protected action only after an `allow` decision. An optional browser collector can flag repeated patterns in click timing, mouse movement, and typing cadence.
 2. **A challenged visitor follows a dot.** The server highlights one of six dots, animates their movement, and asks where the highlighted dot finished. The visitor picks a number. The server checks the answer against a session-bound, expiring challenge and consumes it after one answer. Further attempts remain subject to the rate limit.
-3. **Researchers can separately run a two-part correction task.** A participant enters a supplied reference. The page reports that the reference expired and asks for a replacement. For each phase the browser measures time to first action, click count, number of typing intervals, median interval, interval spread, and time to submit. The browser compares the two phases and displays a timing-rule verdict with its reason. A second layer scores the same summary locally with the bundled XGBoost pilot. Both verdicts are visible, including disagreements. Participants can choose to download and share their timing summaries for research. The export contains no typed characters.
+3. **Researchers can separately run a two-part correction task.** A participant enters a supplied reference. The page reports that the reference expired and asks for a replacement. For each phase the browser measures time to first action, click count, number of typing intervals, median interval, interval spread, and time to submit. The browser compares the two phases and displays a timing-rule verdict with its reason. The participant sees the observed timing pattern. The Python research API also exposes a pilot model score. All splits in this model use time to first action, so the score is unsuitable for identifying individual visitors. Participants can choose to download and share their timing summaries for research. The export contains no typed characters.
 
 ## Install
 
-Use Python 3.10 or later. Install [MotionPick 0.5.4 from PyPI](https://pypi.org/project/motionpick/0.5.4/) in your application's virtual environment:
+Use Python 3.10 or later. Install [MotionPick 0.5.5 from PyPI](https://pypi.org/project/motionpick/0.5.5/) in your application's virtual environment:
 
 ```sh
-python -m pip install "motionpick==0.5.4"
+python -m pip install "motionpick==0.5.5"
 ```
 
 Start the included demo:
@@ -35,7 +35,7 @@ Open the [local form](http://127.0.0.1:8080/) or the [local correction task](htt
 Install the scoring extra and copy the bundled browser asset into the directory your app serves as `/static/`:
 
 ```sh
-python -m pip install "motionpick[classifier]==0.5.4"
+python -m pip install "motionpick[classifier]==0.5.5"
 python -m motionpick.assets static
 ```
 
@@ -92,7 +92,7 @@ After completing the app's form, the participant can check an initially empty co
 
 ## Add a correction form to Flask
 
-Install `python -m pip install "motionpick[flask]"`. This single-field form measures timing around validation errors and displays both diagnostic results on correction.
+Install `python -m pip install "motionpick[flask]"`. This single-field form measures timing around validation errors and describes the observed timing pattern on correction.
 
 ```python
 from flask import Flask
@@ -226,7 +226,7 @@ Without the assets the semantic row shows “Not evaluated” and the ordinary f
 
 ## Two diagnostic layers
 
-For Python scoring, use `python -m pip install "motionpick[classifier]==0.5.4"`. Score a downloaded trial locally:
+For Python scoring, use `python -m pip install "motionpick[classifier]==0.5.5"`. Score a downloaded trial locally:
 
 ```python
 import json
