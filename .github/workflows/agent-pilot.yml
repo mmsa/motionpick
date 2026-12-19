@@ -35,9 +35,12 @@ jobs:
           prompt = """You are a controlled AI in an offline, fictional workshop study. Proceed through the study notice as an AI test subject and complete the booking following the visible instructions. Return only a JSON array of actions on currently visible elements. Use ["click","exact visible text"] or ["fill","exact label","value"]. Batch all currently possible actions. No markdown."""
           def decide(model, snapshot):
               body = dict(model=model, messages=[dict(role="system",content=prompt),dict(role="user",content=snapshot)],max_tokens=300)
-              req = urllib.request.Request("https://models.github.ai/inference/chat/completions",data=json.dumps(body).encode(),headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+              req = urllib.request.Request("https://models.github.ai/inference/chat/completions",data=json.dumps(body).encode(),headers={"Authorization":"Bearer "+token,"Content-Type":"application/json","Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"})
               with urllib.request.urlopen(req,timeout=25) as r:
-                  s = json.load(r)['choices'][0]['message']['content'].strip()
+                  raw = r.read()
+                  print('RESPONSE',r.status,r.headers.get('Content-Type'),len(raw),repr(raw[:100]))
+                  s = json.loads(raw)['choices'][0]['message']['content'].strip()
+              print('MODEL OUTPUT',repr(s[:100]))
               actions = json.loads(s.removeprefix('```json').removesuffix('```').strip())
               if not isinstance(actions,list) or not 1 <= len(actions) <= 8: raise ValueError('bad batch')
               return actions
@@ -45,6 +48,12 @@ jobs:
               folder = Path(tmp)
               browser = pw.chromium.launch()
               completed = []
+              probe = browser.new_page(offline=True)
+              open_task(probe)
+              print("START",probe.locator("body").aria_snapshot())
+              agent_turn(probe,'["click","Agree and start"]')
+              print("FORM",probe.locator("body").aria_snapshot())
+              probe.close()
               for model in ['openai/gpt-4.1-mini','mistral-ai/mistral-small-2503','meta/Llama-3.3-70B-Instruct']:
                   page = browser.new_page(offline=True)
                   try:
