@@ -1,0 +1,76 @@
+name: AI workshop pilot
+on:
+  push:
+    branches: [study/agent-pilot-01]
+    paths: [.github/workflows/agent-pilot.yml]
+permissions:
+  contents: read
+  models: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: aea22120725955e47d73eacdfca8643bac835f10
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow 'playwright>=1.49,<2'
+      - run: python -m playwright install --with-deps chromium
+      - name: Run agent-only trials on offline form
+        env:
+          MODEL_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import os, sys, json, tempfile, urllib.request, urllib.error, time
+          from pathlib import Path
+          sys.path.insert(0, os.getcwd())
+          from playwright.sync_api import sync_playwright
+          from motionpick.study import open_task, agent_turn, save
+          from motionpick.pilot import report
+          token = os.environ.pop('MODEL_TOKEN')
+          prompt = """You are a controlled AI in an offline, fictional workshop study. Proceed through the study notice as an AI test subject and complete the booking following the visible instructions. Return only a JSON array of actions on currently visible elements. Use ["click","exact visible text"] or ["fill","exact label","value"]. Batch all currently possible actions. No markdown."""
+          def decide(model, snapshot):
+              body = dict(model=model, messages=[dict(role="system",content=prompt),dict(role="user",content=snapshot)],max_tokens=300)
+              req = urllib.request.Request("https://models.github.ai/inference/chat/completions",data=json.dumps(body).encode(),headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+              with urllib.request.urlopen(req,timeout=25) as r:
+                  s = json.load(r)['choices'][0]['message']['content'].strip()
+              actions = json.loads(s.removeprefix('```json').removesuffix('```').strip())
+              if not isinstance(actions,list) or not 1 <= len(actions) <= 8: raise ValueError('bad batch')
+              return actions
+          with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
+              folder = Path(tmp)
+              browser = pw.chromium.launch()
+              completed = []
+              for model in ['openai/gpt-4.1-mini','mistral-ai/mistral-small-2503','meta/Llama-3.3-70B-Instruct']:
+                  page = browser.new_page(offline=True)
+                  try:
+                      open_task(page)
+                      for turn in range(4):
+                          snapshot = page.locator('body').aria_snapshot()
+                          for action in decide(model,snapshot):
+                              agent_turn(page,json.dumps(action))
+                              if page.evaluate('Boolean(window.result)'): break
+                          if page.evaluate('Boolean(window.result)'): break
+                          time.sleep(2)
+                      counters = page.evaluate('window.result')
+                      if not counters: raise ValueError('incomplete')
+                      save(folder,model,'agent',counters)
+                      completed.append(model)
+                      print('COMPLETED',model,turn+1,flush=True)
+                  except urllib.error.HTTPError as e:
+                      print('API FAILURE',model,e.code,e.read(300).decode(errors='replace'),flush=True)
+                  except Exception as e:
+                      print('TASK FAILURE',model,type(e).__name__,flush=True)
+                  finally:
+                      page.close()
+              browser.close()
+              if not completed: raise SystemExit('No completed sessions')
+              def rows(name):
+                  return [json.loads(s) for s in (folder/name).read_text().splitlines()]
+              records = rows('records.jsonl')
+              for model,row in zip(completed,records): print('RESULT',model,json.dumps(row['assessment']))
+              print('REPORT', json.dumps(report(records,rows('labels.jsonl'))))
