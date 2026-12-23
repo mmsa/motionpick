@@ -17,7 +17,8 @@ def report(records, labels):
             raise ValueError("Duplicate record ID")
         versions.add(row['assessment']['version'])
         if len(versions) != 1 or not versions <= {
-            'interaction-v1', 'interaction-v2-experimental', 'interaction-v2.1-experimental'
+            'interaction-v1', 'interaction-v2-experimental', 'interaction-v2.1-experimental',
+            'interaction-v2.2-experimental'
         }:
             raise ValueError("Use one supported interaction version per report")
         verdict = row['assessment']['verdict']

@@ -1,8 +1,8 @@
 // Experimental, local-only features. Keep the v1 submission schema unchanged.
 function trackBehavior(form) {
   const zero = () => ({transitions:0, sparse:0, jumps:0, segments:0, turns:0,
-    accelerations:0, pauses:0, holds:0, shortHolds:0, corrections:0});
-  let counts = zero(), point, vector, down, steps = 0, jumped = false;
+    accelerations:0, pauses:0, holds:0, shortHolds:0, corrections:0, typingGaps:0, rapidGaps:0});
+  let counts = zero(), lastTyped, point, vector, down, steps = 0, jumped = false;
   const pressed = new Map();
   const clearPath = () => { point = vector = undefined; };
   const clearMouse = () => { clearPath(); down = undefined; steps = 0; jumped = false; };
@@ -50,7 +50,19 @@ function trackBehavior(form) {
 
   form.addEventListener('keydown', e => {
     if (!e.target.matches('input[type=text],textarea,input:not([type]),input[type=email],input[type=search]') ||
-        e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+        e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) {
+      lastTyped = undefined;
+      return;
+    }
+    // Measure cadence even when the browser omits a physical key code.
+    if (e.key.length === 1 || e.key === 'Unidentified' || !e.key) {
+      const gap = e.timeStamp - lastTyped;
+      if (gap >= 0 && gap < 1000) {
+        counts.typingGaps++;
+        if (gap <= 35) counts.rapidGaps++;
+      }
+      lastTyped = e.timeStamp;
+    } else lastTyped = undefined;
     if (e.key === 'Backspace' || e.key === 'Delete') counts.corrections++;
     if (e.key.length === 1 && e.code) pressed.set(e.code,e.timeStamp);
   });
@@ -60,8 +72,9 @@ function trackBehavior(form) {
     if (e.timeStamp-pressed.get(e.code) <= 8) counts.shortHolds++;
     pressed.delete(e.code);
   });
-  form.addEventListener('focusout', () => pressed.clear());
-  form.addEventListener('reset', () => { counts = zero(); pressed.clear(); clearMouse(); });
+  const clearKeys = () => { pressed.clear(); lastTyped = undefined; };
+  form.addEventListener('focusout', clearKeys);
+  form.addEventListener('reset', () => { counts = zero(); clearKeys(); clearMouse(); });
   return () => ({...counts});
 }
 
@@ -80,16 +93,23 @@ function assessBehavior(base, features) {
     (moves.pattern === 'mixed' || moves.pattern === 'repetitive');
   const directInput = sparsePath && (isolated || straight) && clicks.total >= clicks.minimum &&
     keys.total >= keys.minimum && holds === 0 && corrections === 0;
+  // A sustained burst without paired releases outweighs a smooth pointer path.
+  const {typingGaps, rapidGaps} = features;
+  const rapidInput = !directInput && holds === 0 && keys.total >= 40 &&
+    typingGaps >= 40 && rapidGaps >= typingGaps*0.7 &&
+    clicks.total >= clicks.minimum && transitions >= 4;
   // Count this combination once. Keydown cadence alone cannot offset it.
-  const typing = directInput ? 0 : keys.pattern === 'repetitive' || brief ? 3 :
+  const typing = rapidInput ? 4 : directInput ? 0 : keys.pattern === 'repetitive' || brief ? 3 :
     keys.pattern === 'varied' ? (corrections || (holds >= 12 && shortHolds <= holds/4) ? -3 : -2) : 0;
   const varied = segments >= 24 && turns >= segments*0.1 && accelerations >= segments*0.15;
-  const mouse = directInput ? 4 : moves.pattern === 'repetitive' ? 3 : discontinuous ? 2 :
+  const mouse = rapidInput ? 0 : directInput ? 4 : moves.pattern === 'repetitive' ? 3 : discontinuous ? 2 :
     varied && moves.pattern === 'varied' ? (pauses ? -3 : -2) : 0;
   const score = timing + typing + mouse;
   const verdict = score >= 4 ? 'agent_like' : score <= -4 && !timing ? 'human_like' : 'inconclusive';
   const justification = verdict === 'agent_like'
-    ? directInput
+    ? rapidInput
+      ? 'Sustained rapid typing without recorded key holds across multiple mouse transitions suggests automation.'
+      : directInput
       ? 'Sparse movement between clicks, ' + (isolated ? 'no continuous mouse path' : 'mostly straight repeated steps') +
         ' and typing without recorded key holds suggest automation.'
       : [typing > 0 && (brief ? 'Very short key holds' : 'Repetitive typing intervals'),
@@ -99,7 +119,7 @@ function assessBehavior(base, features) {
     : typing * mouse < 0 || (timing && (typing < 0 || mouse < 0))
       ? 'The measured patterns point in different directions.'
       : 'Too little supporting evidence across input types. Missing input alone is neutral.';
-  return {version:'interaction-v2.1-experimental', verdict, justification, signals:base.signals,
+  return {version:'interaction-v2.2-experimental', verdict, justification, signals:base.signals,
     features, weights:{timing, typing, mouse}, score};
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = {trackBehavior, assessBehavior};

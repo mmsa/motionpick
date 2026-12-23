@@ -6,7 +6,7 @@ MotionPick is a Python library for protecting form submissions and studying how 
 
 ## Assess ordinary submissions
 
-The ordinary-form assessment reports a pattern and leaves submission decisions to your application. It never blocks a submission on its own. To use the experimental browser scoring in 0.7.2, run `python -m motionpick.assets static` and load the generated file.
+The ordinary-form assessment reports a pattern and leaves submission decisions to your application. It never blocks a submission on its own. To use the experimental browser scoring in 0.7.3, run `python -m motionpick.assets static` and load the generated file.
 
 ```html
 <script defer src="/static/motionpick-assess.js" data-form="#signup" data-scoring="v2"></script>
@@ -68,10 +68,10 @@ MotionPick applies that idea to a new question: **does typing rhythm change afte
 
 ## Install
 
-Use Python 3.10 or later. Install [MotionPick 0.7.2 from PyPI](https://pypi.org/project/motionpick/0.7.2/) in your application's virtual environment:
+Use Python 3.10 or later. Install [MotionPick 0.7.3 from PyPI](https://pypi.org/project/motionpick/0.7.3/) in your application's virtual environment:
 
 ```sh
-python -m pip install "motionpick==0.7.2"
+python -m pip install "motionpick==0.7.3"
 ```
 
 Start the included demo:
@@ -87,7 +87,7 @@ Open the [local form](http://127.0.0.1:8080/) or the [local correction task](htt
 Install the scoring extra and copy the bundled browser asset into the directory your app serves as `/static/`:
 
 ```sh
-python -m pip install "motionpick[classifier]==0.7.2"
+python -m pip install "motionpick[classifier]==0.7.3"
 python -m motionpick.assets static
 ```
 
@@ -278,7 +278,7 @@ Without the assets the semantic row shows “Not evaluated” and the ordinary f
 
 ## Two diagnostic layers
 
-For Python scoring, use `python -m pip install "motionpick[classifier]==0.7.2"`. Score a downloaded trial locally:
+For Python scoring, use `python -m pip install "motionpick[classifier]==0.7.3"`. Score a downloaded trial locally:
 
 ```python
 import json
@@ -317,7 +317,7 @@ over 180 ms. Changes in direction and relative speed approximate curvature and
 acceleration. Input software, browser timing precision and event coalescing
 can affect the counts. Never use this experimental result as proof of identity.
 
-With `data-scoring="v2"`, the updated engine reports `interaction-v2.1-experimental`.
+With `data-scoring="v2"`, the updated engine reports `interaction-v2.2-experimental`.
 It assigns a single +4 mouse vote and neutralizes the typing vote when all
 of these conditions hold together:
 
@@ -330,6 +330,14 @@ of these conditions hold together:
 The rule targets direct field clicks even when a long straight movement raises
 the sample count. Accessibility tools or browsers that omit key codes can
 produce similar observations. Keep pilot results separate by scoring version.
+
+For other mouse paths, sustained rapid typing with zero recorded key holds
+contributes +4 and makes the mouse vote neutral. This requires at least four
+mouse transitions, five click intervals, 40 typing comparisons and 40 eligible
+typing gaps, with at least 70% of gaps at or below 35 ms. The browser counts
+gaps under a second within a field. Only aggregate counts appear in the
+result. Missing holds alone do not trigger this rule. Input tools that emit
+bursts of keystrokes can still produce false positives.
 
 Run `node --test tests/test_behavior.cjs` for regression checks. Use the
 pilot report with independently verified labels and separate files per

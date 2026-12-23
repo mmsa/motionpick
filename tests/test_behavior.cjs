@@ -48,7 +48,7 @@ test('direct clicks remain agent-like with or without a straight movement burst'
     assert.equal(result.verdict,'agent_like');
     assert.equal(result.score,4);
     assert.match(result.justification,/Sparse movement/);
-    assert.equal(result.version,'interaction-v2.1-experimental');
+    assert.equal(result.version,'interaction-v2.2-experimental');
   }
 });
 test('missing input, recorded holds and ordinary paths do not trigger the direct-click rule', () => {
@@ -58,4 +58,42 @@ test('missing input, recorded holds and ordinary paths do not trigger the direct
     [{segments:42,turns:6},{moves:46,repeatedSteps:40}],
     [{segments:42,turns:1},{moves:46,repeatedSteps:5}]
   ]) assert.equal(assess({...sparseDemo,...features},{...demo,...counters}).verdict,'inconclusive');
+});
+
+// Local browser replay with curved motion and ordinary automated text entry.
+const curved = {transitions:7,segments:108,turns:13,accelerations:57,pauses:3,
+  typingGaps:84,rapidGaps:82};
+const replay = {clicks:8,fastClicks:1,moves:118,repeatedSteps:3,keys:80,regularKeys:20};
+test('rapid unpaired typing is detected even with a curved path', () => {
+  const result = assess(curved,replay);
+  assert.equal(result.verdict,'agent_like');
+  assert.equal(result.score,4);
+  assert.deepEqual(result.weights,{timing:0,typing:4,mouse:0});
+  assert.match(result.justification,/rapid typing/);
+});
+test('zero holds alone, slower input, paired keys and short samples are insufficient', () => {
+  for (const [features,counters] of [
+    [{rapidGaps:0},{}], [{rapidGaps:58},{}], [{holds:70},{}],
+    [{typingGaps:39,rapidGaps:39},{keys:37}], [{transitions:3},{}],
+    [{},{clicks:4}], [{typingGaps:0,rapidGaps:0},{keys:0,regularKeys:0}]
+  ]) assert.notEqual(assess({...curved,...features},{...replay,...counters}).verdict,'agent_like');
+});
+test('timing counts exclude focus changes, composition, shortcuts and resets', () => {
+  const target = new EventTarget();
+  target.matches = () => true;
+  const snapshot = trackBehavior(target);
+  function key(timeStamp, props={}) {
+    const e = Object.assign(new Event('keydown'),{key:'a',code:'',...props});
+    Object.defineProperty(e,'timeStamp',{value:timeStamp});
+    target.dispatchEvent(e);
+  }
+  key(0); key(35); key(71);
+  key(80,{isComposing:true}); key(90);
+  key(95,{ctrlKey:true}); key(100);
+  target.dispatchEvent(new Event('focusout'));
+  key(110); key(1110);
+  assert.deepEqual(snapshot(),{...initial,typingGaps:2,rapidGaps:1});
+  target.dispatchEvent(new Event('reset'));
+  key(1120);
+  assert.deepEqual(snapshot(),initial);
 });

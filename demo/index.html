@@ -81,7 +81,7 @@ footer{text-align:center;color:#51635e}
 <button hidden>Try again</button>
 </section>
 </article>
-<footer>MotionPick {{VERSION}} · Form entries and interaction data stay in this tab. This experimental assessment cannot verify identity.</footer>
+<footer>MotionPick {{VERSION}} · Scoring v2.2 (experimental) · Form entries and interaction data stay in this tab. This experimental assessment cannot verify identity.</footer>
 </main>
 <script data-form="#demo" data-scoring="v2">
 (() => {
@@ -105,7 +105,7 @@ function render({signals, features:f}, done) {
   const metrics = {
     transitions:[f.transitions, f.sparse+' sparse · '+f.jumps+' with jumps'],
     segments:[f.segments, f.turns+' turns · '+f.accelerations+' speed changes · '+f.pauses+' pauses'],
-    holds:[f.holds, f.shortHolds+' very short · '+f.corrections+' corrections']
+    holds:[f.holds, f.rapidGaps+'/'+f.typingGaps+' rapid gaps · '+f.shortHolds+' very short · '+f.corrections+' corrections']
   };
   for (const [key, [total, description]] of Object.entries(metrics)) {
     rows[key].querySelector('output').textContent = total;
