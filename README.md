@@ -1,5 +1,7 @@
 # MotionPick
 
+**[Try the interactive demo →](https://motionpick-demo.vercel.app/)** Fill out a sample workshop form to see live interaction counts, an experimental verdict and the JSON output. All entries and measurements stay in your browser.
+
 MotionPick is a Python library for protecting form submissions and studying how people and browser agents respond to the same interface. Its submission gate can accept a request, present a single-use visual CAPTCHA, or ask the caller to retry later. Its experimental correction task measures what happens when a form reports an error. The task and its classifiers run as diagnostics and have no effect on access. The correction task and optional sharing flow are included in the Python package.
 
 ## Assess ordinary submissions

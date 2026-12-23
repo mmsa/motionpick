@@ -1,0 +1,11 @@
+"""Run python3 demo/build.py to generate a standalone page in build/demo."""
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+out = root / "build/demo"
+out.mkdir(parents=True, exist_ok=True)
+client = "\n".join((root / "motionpick" / name).read_text()
+                   for name in ("assessment.cjs", "interaction.js"))
+template = (root / "demo/index.html").read_text()
+(out / "index.html").write_text(template.replace("/* CLIENT */", client)
+                               .replace("<!-- LICENSE -->", "<!--\n" + (root / "LICENSE").read_text() + "-->"))

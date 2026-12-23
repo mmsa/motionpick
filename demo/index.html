@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Try MotionPick · Interactive demo</title>
+<!-- LICENSE -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f1;color:#192c29;font:16px/1.5 system-ui,sans-serif}
+main{width:min(996px,92%);margin: auto;padding:32px 0}
+header,.row,summary{display:flex;align-items:center;justify-content:space-between}
+header{padding-bottom:20px;border-bottom:1px solid #d4dbd5}
+strong{font-size:21px;letter-spacing:-.8px;display:flex;align-items:center;gap:9px}
+a{color:inherit;font-size:14px;text-underline-offset:4px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.1;letter-spacing:-.05em;margin:36px 0 12px}
+p{color:#51635e}
+article{display:grid;grid-template-columns:1fr 1fr;margin:28px 0 16px;box-shadow:0 10px 34px #102c2310;border-radius:22px;background:white}
+form,section{padding:clamp(22px,3.5vw,38px);min-width:0;border-radius:22px}
+h2{font-size:25px;letter-spacing:-.8px;line-height:1.25;margin-bottom:8px}
+form p,section p,footer{font-size:14px}
+label,legend{font-weight:600;font-size:14px}
+form>label,fieldset{display:block;margin:13px 0 0;padding:0;border:0}
+input,button{font:inherit;font-size:16px}
+input[type=text],fieldset label{display:block;padding:11px 13px;border:1px solid #bac8c3;border-radius:10px;width:100%;margin-top:6px;font-weight:400;color:inherit}
+fieldset label,button,summary,input[type=radio]{cursor:pointer}
+fieldset label:has(:checked){border-color:#10785c;background:#e6f8ee}
+input{accent-color:#10785c}
+input[type=radio]{margin:0 6px 0 0}
+fieldset .row{gap:10px}
+legend{padding:0}
+button{background:#11684f;color:white;border:0;border-radius:10px;font-weight:650;padding:14px;width:100%;margin-top:24px}
+button:hover{background:#0a513d}
+section{background:#112e2a;color:white;align-self:start;min-height:100%}
+section p,small{color:#bed1cb}
+small{display:block;font-size:13px;margin-top:3px}
+section>div:first-child{font:600 12px monospace;letter-spacing:.12em;text-transform:uppercase;color:#a7f3b9;margin-bottom:24px}
+section .row{padding:15px 0;border-bottom:1px solid #36514c;gap:8px}
+#signals{margin-top:12px}
+output{font:600 19px monospace;color:#b1f6c1;text-align:right}
+summary{margin-top:16px;color:#b1f6c1}
+summary:after{content:'+'}
+details[open] summary:after{content:'−'}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#09221e;padding:12px;border-radius:10px;font-size:13px}
+section button{background:#b1f6c1;color:#112e2a}
+section button:hover{background:#95ebaa}
+footer{text-align:center;color:#51635e}
+@media(max-width:740px){article{grid-template-columns:1fr}main{padding:16px 0}h1{margin-top:24px}article{margin-top:18px}fieldset label{font-size:14px;padding:12px 6px}}
+</style>
+<main>
+<header><strong><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#11684f"/><path d="M6 18h5l4-10 4 18 4-11 2 3h3" fill="none" stroke="#b1f6c1" stroke-width="2.5" stroke-linejoin="round"/></svg>MotionPick</strong><a href="https://github.com/mmsa/motionpick">View on GitHub ↗</a></header>
+<h1>What does your form activity reveal?</h1>
+<p>Fill out a sample form to see how MotionPick interprets your clicks, mouse movements and typing rhythm.</p>
+<article>
+<form id="demo" autocomplete="off">
+<h2>Workshop signup</h2>
+<p>Use made-up details. No booking will be made.</p>
+<label>Name<input type="text" placeholder="Alex Morgan" required pattern=".*\S.*"></label>
+<label>Organization<input type="text" placeholder="North Coast Design Studio" required pattern=".*\S.*"></label>
+<fieldset><legend>Session</legend><div class="row">
+<label><input type="radio" name="slot" required>Morning</label>
+<label><input type="radio" name="slot">Afternoon</label>
+</div></fieldset>
+<fieldset><legend>Format</legend><div class="row">
+<label><input type="radio" name="format" required>Online</label>
+<label><input type="radio" name="format">In person</label>
+</div></fieldset>
+<label><input type="checkbox" required> I understand this is a demo</label>
+<button disabled>See my result →</button>
+</form>
+<section aria-labelledby="title">
+<div id="status">● Live signals</div>
+<h2 id="title" tabindex="-1">Waiting for input</h2>
+<p id="reason">Counts update as you interact. Touchscreens may give fewer samples.</p>
+<div id="signals"></div>
+<details hidden><summary>View JSON output</summary><pre></pre></details>
+<button hidden>Try again</button>
+</section>
+</article>
+<footer>Form entries and interaction data stay in this tab. This experimental assessment cannot verify identity.</footer>
+</main>
+<script data-form="#demo">
+(() => {
+/* CLIENT */
+})();
+</script>
+<script>
+const find = selector => document.querySelector(selector);
+const form = find('form'), title = find('h2#title'), reason = find('#reason');
+const initial = reason.textContent;
+const names = {clicks:'Click intervals', moves:'Mouse step comparisons', keys:'Typing interval comparisons'};
+const rows = {};
+for (const [key, name] of Object.entries(names)) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = '<div>'+name+'<small></small></div><output aria-live="off"></output>';
+  find('#signals').append(row);
+  rows[key] = row;
+}
+function render({signals}, done) {
+  for (const [key, signal] of Object.entries(signals)) {
+    const {total, pattern, minimum} = signal;
+    const row = rows[key];
+    row.querySelector('output').textContent = total;
+    row.querySelector('small').textContent = pattern === 'insufficient'
+      ? (done ? 'Too few samples · ' : '') + minimum + ' needed'
+      : pattern[0].toUpperCase() + pattern.slice(1);
+  }
+}
+let pending = false;
+function update() {
+  pending = false;
+  if (form.inert) return;
+  const snapshot = MotionPick.assess(form);
+  title.textContent = Object.values(snapshot.signals).some(s => s.total) ? 'Measuring activity' : 'Waiting for input';
+  render(snapshot, false);
+}
+for (const type of ['click','keydown','pointermove']) form.addEventListener(type, () => {
+  if (!pending) { pending = true; requestAnimationFrame(update); }
+});
+form.addEventListener('submit', e => e.preventDefault());
+form.addEventListener('motionpick:assessment', ({detail}) => {
+  form.inert = true;
+  find('form button').disabled = true;
+  find('form button').textContent = 'Assessment complete';
+  find('#status').textContent = 'Your result';
+  title.textContent = {human_like:'Human-like pattern',agent_like:'Agent-like pattern',inconclusive:'Inconclusive'}[detail.verdict];
+  const sampled = Object.values(detail.signals).filter(s => s.total >= s.minimum);
+  reason.textContent = detail.verdict === 'human_like' ? 'At least two signals varied and none were repetitive.'
+    : detail.verdict === 'agent_like' ? 'At least two signals showed highly repetitive movement or timing.'
+    : sampled.length < 2 ? 'Too few samples. MotionPick needs two signals. Try typing longer entries by hand or using a mouse.'
+    : 'The signals were mixed. They did not meet the criteria for either pattern.';
+  render(detail, true);
+  find('pre').textContent = JSON.stringify(detail, null, 2);
+  find('details').hidden = find('section button').hidden = false;
+  title.focus();
+  find('section').scrollIntoView({block:'nearest'});
+});
+find('section button').onclick = () => {
+  form.inert = false;
+  form.reset();
+  find('form button').disabled = false;
+  find('form button').textContent = 'See my result →';
+  find('#status').textContent = '● Live signals';
+  reason.textContent = initial;
+  find('details').open = false;
+  find('details').hidden = find('section button').hidden = true;
+  find('pre').textContent = '';
+  update();
+  find('input').focus();
+  form.scrollIntoView({block:'nearest'});
+};
+update();
+find('form button').disabled = false;
+</script>
+</html>
