@@ -6,7 +6,13 @@ MotionPick is a Python library for protecting form submissions and studying how 
 
 ## Assess ordinary submissions
 
-Load this client on a page with an existing form. It measures ordinary clicks, pointer movements and typing intervals while the visitor uses the app. No correction task is needed.
+The ordinary-form assessment reports a pattern and leaves submission decisions to your application. It never blocks a submission on its own. To use the experimental browser scoring in 0.7.0, run `python -m motionpick.assets static` and load the generated file.
+
+```html
+<script defer src="/static/motionpick-assess.js" data-form="#signup" data-scoring="v2"></script>
+```
+
+For the original v1 scoring with optional research sharing, load this client on a page with an existing form. It measures ordinary clicks, pointer movements and typing intervals while the visitor uses the app. No correction task is needed.
 
 ```html
 <script defer src="https://motionpick-correction-trial.vercel.app/client/0.6.0/assess.js"
@@ -62,10 +68,10 @@ MotionPick applies that idea to a new question: **does typing rhythm change afte
 
 ## Install
 
-Use Python 3.10 or later. Install [MotionPick 0.6.1 from PyPI](https://pypi.org/project/motionpick/0.6.1/) in your application's virtual environment:
+Use Python 3.10 or later. Install [MotionPick 0.7.0 from PyPI](https://pypi.org/project/motionpick/0.7.0/) in your application's virtual environment:
 
 ```sh
-python -m pip install "motionpick==0.6.1"
+python -m pip install "motionpick==0.7.0"
 ```
 
 Start the included demo:
@@ -81,7 +87,7 @@ Open the [local form](http://127.0.0.1:8080/) or the [local correction task](htt
 Install the scoring extra and copy the bundled browser asset into the directory your app serves as `/static/`:
 
 ```sh
-python -m pip install "motionpick[classifier]==0.6.1"
+python -m pip install "motionpick[classifier]==0.7.0"
 python -m motionpick.assets static
 ```
 
@@ -272,7 +278,7 @@ Without the assets the semantic row shows “Not evaluated” and the ordinary f
 
 ## Two diagnostic layers
 
-For Python scoring, use `python -m pip install "motionpick[classifier]==0.6.1"`. Score a downloaded trial locally:
+For Python scoring, use `python -m pip install "motionpick[classifier]==0.7.0"`. Score a downloaded trial locally:
 
 ```python
 import json
