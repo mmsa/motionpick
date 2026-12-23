@@ -1,12 +1,12 @@
 # MotionPick
 
-**[Try the interactive demo →](https://motionpick-demo.vercel.app/)** Fill out a sample workshop form to see live interaction counts, an experimental verdict and the JSON output. All entries and measurements stay in your browser.
+**[Try the interactive demo →](https://fewseconds.app/motionpick/demo)** Fill out a sample workshop form to see live interaction counts, an experimental verdict and the JSON output. All entries and measurements stay in your browser.
 
 MotionPick is a Python library for protecting form submissions and studying how people and browser agents respond to the same interface. Its submission gate can accept a request, present a single-use visual CAPTCHA, or ask the caller to retry later. Its experimental correction task measures what happens when a form reports an error. The task and its classifiers run as diagnostics and have no effect on access. The correction task and optional sharing flow are included in the Python package.
 
 ## Assess ordinary submissions
 
-The ordinary-form assessment reports a pattern and leaves submission decisions to your application. It never blocks a submission on its own. To use the experimental browser scoring in 0.7.1, run `python -m motionpick.assets static` and load the generated file.
+The ordinary-form assessment reports a pattern and leaves submission decisions to your application. It never blocks a submission on its own. To use the experimental browser scoring in 0.7.2, run `python -m motionpick.assets static` and load the generated file.
 
 ```html
 <script defer src="/static/motionpick-assess.js" data-form="#signup" data-scoring="v2"></script>
@@ -68,10 +68,10 @@ MotionPick applies that idea to a new question: **does typing rhythm change afte
 
 ## Install
 
-Use Python 3.10 or later. Install [MotionPick 0.7.1 from PyPI](https://pypi.org/project/motionpick/0.7.1/) in your application's virtual environment:
+Use Python 3.10 or later. Install [MotionPick 0.7.2 from PyPI](https://pypi.org/project/motionpick/0.7.2/) in your application's virtual environment:
 
 ```sh
-python -m pip install "motionpick==0.7.1"
+python -m pip install "motionpick==0.7.2"
 ```
 
 Start the included demo:
@@ -87,7 +87,7 @@ Open the [local form](http://127.0.0.1:8080/) or the [local correction task](htt
 Install the scoring extra and copy the bundled browser asset into the directory your app serves as `/static/`:
 
 ```sh
-python -m pip install "motionpick[classifier]==0.7.1"
+python -m pip install "motionpick[classifier]==0.7.2"
 python -m motionpick.assets static
 ```
 
@@ -278,7 +278,7 @@ Without the assets the semantic row shows “Not evaluated” and the ordinary f
 
 ## Two diagnostic layers
 
-For Python scoring, use `python -m pip install "motionpick[classifier]==0.7.1"`. Score a downloaded trial locally:
+For Python scoring, use `python -m pip install "motionpick[classifier]==0.7.2"`. Score a downloaded trial locally:
 
 ```python
 import json
@@ -299,6 +299,8 @@ With Python 3.10+, Node.js, and XGBoost installed in a research environment, run
 ## Experimental browser scoring
 
 Build the workshop demo with `python3 demo/build.py` and open `build/demo/index.html`.
+For public releases, publish the generated page at [fewseconds.app/motionpick/demo](https://fewseconds.app/motionpick/demo) by updating `magnet-words/public/motionpick-demo.html` in the FewSeconds repository. Keep the legacy demo host as a redirect.
+
 For an existing form, rebuild the static assets and set `data-scoring="v2"`
 alongside `data-form` on the generated motionpick-assess.js script tag.
 The browser result includes aggregate features, signed weights and a score.
