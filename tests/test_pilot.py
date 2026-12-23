@@ -23,3 +23,7 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(report([record], [label])['agent_recall'], 1)
         with self.assertRaises(ValueError):
             report([record, dict(id='b', assessment=dict(version='interaction-v1', verdict='agent_like'))], [])
+        updated = dict(id='b', assessment=dict(version='interaction-v2.1-experimental', verdict='agent_like'))
+        self.assertEqual(report([updated], [dict(label, id='b')])['agent_recall'], 1)
+        with self.assertRaises(ValueError):
+            report([record, updated], [])

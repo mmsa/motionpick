@@ -306,7 +306,7 @@ The default, server assessment and optional research receiver still use v1.
 No new features are posted to the receiver.
 
 The experimental rule uses a threshold of +4 for agent-like and −4 for
-human-like, with rapid clicks blocking the human-like verdict. Typing and
+human-like, with rapid clicks blocking the human-like verdict. Normally, typing and
 mouse activity each contribute at most three points. Rapid clicks contribute
 one. Ordinary click speed is neutral. Sparse movement requires at least four
 mouse transitions of 40 pixels or more, and at least 80% with at most one
@@ -314,6 +314,20 @@ movement event. Touch and pen input clear mouse history. A pause is a gap
 over 180 ms. Changes in direction and relative speed approximate curvature and
 acceleration. Input software, browser timing precision and event coalescing
 can affect the counts. Never use this experimental result as proof of identity.
+
+With `data-scoring="v2"`, the updated engine reports `interaction-v2.1-experimental`.
+It assigns a single +4 mouse vote and neutralizes the typing vote when all
+of these conditions hold together:
+
+- Mouse transitions meet the sparse rule above.
+- There are 1–23 mouse step comparisons with no motion comparisons, or at least
+  24 motion comparisons with at most 5% turns and over half the steps repeated.
+- The form records at least five click intervals and twelve typing comparisons
+  with no recorded key holds or corrections.
+
+The rule targets direct field clicks even when a long straight movement raises
+the sample count. Accessibility tools or browsers that omit key codes can
+produce similar observations. Keep pilot results separate by scoring version.
 
 Run `node --test tests/test_behavior.cjs` for regression checks. Use the
 pilot report with independently verified labels and separate files per

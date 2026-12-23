@@ -72,23 +72,34 @@ function assessBehavior(base, features) {
   // Positive weights favor automation. Correlated measurements share one vote.
   const timing = clicks.pattern === 'repetitive' ? 1 : 0;
   const brief = holds >= 12 && shortHolds >= holds*0.9;
-  const typing = keys.pattern === 'repetitive' || brief ? 3 :
+  const sparsePath = transitions >= 4 && sparse >= transitions*0.8;
+  const discontinuous = sparsePath || (transitions >= 4 && jumps >= transitions*0.8);
+  // A single straight run can inflate movement coverage between otherwise isolated clicks.
+  const isolated = segments === 0 && moves.total > 0 && moves.total < moves.minimum;
+  const straight = segments >= 24 && turns <= segments*0.05 &&
+    (moves.pattern === 'mixed' || moves.pattern === 'repetitive');
+  const directInput = sparsePath && (isolated || straight) && clicks.total >= clicks.minimum &&
+    keys.total >= keys.minimum && holds === 0 && corrections === 0;
+  // Count this combination once. Keydown cadence alone cannot offset it.
+  const typing = directInput ? 0 : keys.pattern === 'repetitive' || brief ? 3 :
     keys.pattern === 'varied' ? (corrections || (holds >= 12 && shortHolds <= holds/4) ? -3 : -2) : 0;
-  const discontinuous = transitions >= 4 && (sparse >= transitions*0.8 || jumps >= transitions*0.8);
   const varied = segments >= 24 && turns >= segments*0.1 && accelerations >= segments*0.15;
-  const mouse = moves.pattern === 'repetitive' ? 3 : discontinuous ? 2 :
+  const mouse = directInput ? 4 : moves.pattern === 'repetitive' ? 3 : discontinuous ? 2 :
     varied && moves.pattern === 'varied' ? (pauses ? -3 : -2) : 0;
   const score = timing + typing + mouse;
   const verdict = score >= 4 ? 'agent_like' : score <= -4 && !timing ? 'human_like' : 'inconclusive';
   const justification = verdict === 'agent_like'
-    ? [typing > 0 && (brief ? 'Very short key holds' : 'Repetitive typing intervals'),
+    ? directInput
+      ? 'Sparse movement between clicks, ' + (isolated ? 'no continuous mouse path' : 'mostly straight repeated steps') +
+        ' and typing without recorded key holds suggest automation.'
+      : [typing > 0 && (brief ? 'Very short key holds' : 'Repetitive typing intervals'),
        mouse > 0 && (mouse === 3 ? 'repeated mouse steps' : 'sparse movement or jumps between mouse clicks'),
        timing && 'rapid clicks'].filter(Boolean).join(' and ') + ' suggest automation.'
     : verdict === 'human_like' ? 'Typing rhythm varied, and the mouse changed direction and speed.'
     : typing * mouse < 0 || (timing && (typing < 0 || mouse < 0))
       ? 'The measured patterns point in different directions.'
       : 'Too little supporting evidence across input types. Missing input alone is neutral.';
-  return {version:'interaction-v2-experimental', verdict, justification, signals:base.signals,
+  return {version:'interaction-v2.1-experimental', verdict, justification, signals:base.signals,
     features, weights:{timing, typing, mouse}, score};
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = {trackBehavior, assessBehavior};

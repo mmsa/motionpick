@@ -32,3 +32,30 @@ test('touch and pen do not contribute mouse transitions, reset empties counters'
   form.dispatchEvent(new Event('reset'));
   assert.deepEqual(read(),initial);
 });
+
+// Observed demo totals, with representative counts inside the displayed pattern bands.
+const demo = {clicks:7,keys:80,regularKeys:8,moves:4};
+const sparseDemo = {transitions:5,sparse:5,pauses:3};
+test('direct clicks remain agent-like with or without a straight movement burst', () => {
+  for (const [features,counters] of [
+    [sparseDemo,demo],
+    [{transitions:5,sparse:4,segments:42,turns:1,accelerations:12,pauses:2},
+      {...demo,moves:46,repeatedSteps:40}],
+    [{transitions:5,sparse:4,segments:198,turns:1,accelerations:71,pauses:3},
+      {...demo,moves:204,repeatedSteps:199}]
+  ]) {
+    const result = assess(features,counters);
+    assert.equal(result.verdict,'agent_like');
+    assert.equal(result.score,4);
+    assert.match(result.justification,/Sparse movement/);
+    assert.equal(result.version,'interaction-v2.1-experimental');
+  }
+});
+test('missing input, recorded holds and ordinary paths do not trigger the direct-click rule', () => {
+  for (const [features,counters] of [
+    [{sparse:3},{}], [{holds:60},{}], [{corrections:1},{}],
+    [{},{moves:0}], [{},{clicks:4}], [{},{keys:11}],
+    [{segments:42,turns:6},{moves:46,repeatedSteps:40}],
+    [{segments:42,turns:1},{moves:46,repeatedSteps:5}]
+  ]) assert.equal(assess({...sparseDemo,...features},{...demo,...counters}).verdict,'inconclusive');
+});
