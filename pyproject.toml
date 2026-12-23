@@ -22,4 +22,4 @@ Repository = "https://github.com/mmsa/motionpick"
 packages = ["motionpick"]
 
 [tool.setuptools.package-data]
-motionpick = ["templates/motionpick/correction_form.html", "correction.js", "interaction.js", "assessment.cjs", "repetition.js", "semantic.js", "reaction.js", "reaction.html", "reaction-xgb.json"]
+motionpick = ["templates/motionpick/correction_form.html", "correction.js", "interaction.js", "assessment.cjs", "behavior.js", "repetition.js", "semantic.js", "reaction.js", "reaction.html", "reaction-xgb.json"]

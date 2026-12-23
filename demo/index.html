@@ -58,6 +58,8 @@ footer{text-align:center;color:#51635e}
 <p>Use made-up details. No booking will be made.</p>
 <label>Name<input type="text" placeholder="Alex Morgan" required pattern=".*\S.*"></label>
 <label>Organization<input type="text" placeholder="North Coast Design Studio" required pattern=".*\S.*"></label>
+<label>Workshop topic<input type="text" placeholder="Accessible product design" required pattern=".*\S.*"></label>
+<label>What would you like to learn?<input type="text" placeholder="How to test a signup form" required pattern=".*\S.*"></label>
 <fieldset><legend>Session</legend><div class="row">
 <label><input type="radio" name="slot" required>Morning</label>
 <label><input type="radio" name="slot">Afternoon</label>
@@ -80,7 +82,7 @@ footer{text-align:center;color:#51635e}
 </article>
 <footer>Form entries and interaction data stay in this tab. This experimental assessment cannot verify identity.</footer>
 </main>
-<script data-form="#demo">
+<script data-form="#demo" data-scoring="v2">
 (() => {
 /* CLIENT */
 })();
@@ -89,7 +91,7 @@ footer{text-align:center;color:#51635e}
 const find = selector => document.querySelector(selector);
 const form = find('form'), title = find('h2#title'), reason = find('#reason');
 const initial = reason.textContent;
-const names = {clicks:'Click intervals', moves:'Mouse step comparisons', keys:'Typing interval comparisons'};
+const names = {clicks:'Click intervals', moves:'Mouse step comparisons', keys:'Typing interval comparisons',transitions:"Mouse transitions",segments:"Motion comparisons",holds:"Key holds"};
 const rows = {};
 for (const [key, name] of Object.entries(names)) {
   const row = document.createElement('div');
@@ -98,7 +100,16 @@ for (const [key, name] of Object.entries(names)) {
   find('#signals').append(row);
   rows[key] = row;
 }
-function render({signals}, done) {
+function render({signals, features:f}, done) {
+  const metrics = {
+    transitions:[f.transitions, f.sparse+' sparse · '+f.jumps+' with jumps'],
+    segments:[f.segments, f.turns+' turns · '+f.accelerations+' speed changes · '+f.pauses+' pauses'],
+    holds:[f.holds, f.shortHolds+' very short · '+f.corrections+' corrections']
+  };
+  for (const [key, [total, description]] of Object.entries(metrics)) {
+    rows[key].querySelector('output').textContent = total;
+    rows[key].querySelector('small').textContent = description;
+  }
   for (const [key, signal] of Object.entries(signals)) {
     const {total, pattern, minimum} = signal;
     const row = rows[key];
@@ -116,7 +127,7 @@ function update() {
   title.textContent = Object.values(snapshot.signals).some(s => s.total) ? 'Measuring activity' : 'Waiting for input';
   render(snapshot, false);
 }
-for (const type of ['click','keydown','pointermove']) form.addEventListener(type, () => {
+for (const type of ['click','pointerdown','keyup','keydown','pointermove']) form.addEventListener(type, () => {
   if (!pending) { pending = true; requestAnimationFrame(update); }
 });
 form.addEventListener('submit', e => e.preventDefault());
@@ -126,11 +137,7 @@ form.addEventListener('motionpick:assessment', ({detail}) => {
   find('form button').textContent = 'Assessment complete';
   find('#status').textContent = 'Your result';
   title.textContent = {human_like:'Human-like pattern',agent_like:'Agent-like pattern',inconclusive:'Inconclusive'}[detail.verdict];
-  const sampled = Object.values(detail.signals).filter(s => s.total >= s.minimum);
-  reason.textContent = detail.verdict === 'human_like' ? 'At least two signals varied and none were repetitive.'
-    : detail.verdict === 'agent_like' ? 'At least two signals showed highly repetitive movement or timing.'
-    : sampled.length < 2 ? 'Too few samples. MotionPick needs two signals. Try typing longer entries by hand or using a mouse.'
-    : 'The signals were mixed. They did not meet the criteria for either pattern.';
+  reason.textContent = detail.justification;
   render(detail, true);
   find('pre').textContent = JSON.stringify(detail, null, 2);
   find('details').hidden = find('section button').hidden = false;

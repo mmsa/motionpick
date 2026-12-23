@@ -289,3 +289,28 @@ Complete the local demo at `/reaction` and choose **Download timing summary**. O
 
 With Python 3.10+, Node.js, and XGBoost installed in a research environment, run
 `python benchmarks/reaction_xgb.py runs.jsonl results`. This writes a native XGBoost model and comparison report. The fixed 0.5 threshold is experimental. Predictions on training rows are reported separately. With at least two groups per class, the evaluator compares the rule and XGBoost on the same group-disjoint folds, reporting counts including rule abstentions. With fewer groups, held-out results are unavailable. No predictions affect access or submission policy.
+
+## Experimental browser scoring
+
+Build the workshop demo with `python3 demo/build.py` and open `build/demo/index.html`.
+For an existing form, rebuild the static assets and set `data-scoring="v2"`
+alongside `data-form` on the generated motionpick-assess.js script tag.
+The browser result includes aggregate features, signed weights and a score.
+The default, server assessment and optional research receiver still use v1.
+No new features are posted to the receiver.
+
+The experimental rule uses a threshold of +4 for agent-like and −4 for
+human-like, with rapid clicks blocking the human-like verdict. Typing and
+mouse activity each contribute at most three points. Rapid clicks contribute
+one. Ordinary click speed is neutral. Sparse movement requires at least four
+mouse transitions of 40 pixels or more, and at least 80% with at most one
+movement event. Touch and pen input clear mouse history. A pause is a gap
+over 180 ms. Changes in direction and relative speed approximate curvature and
+acceleration. Input software, browser timing precision and event coalescing
+can affect the counts. Never use this experimental result as proof of identity.
+
+Run `node --test tests/test_behavior.cjs` for regression checks. Use the
+pilot report with independently verified labels and separate files per
+version. Compare coverage, human false positives and agent recall on held-out
+people and agent families. The initial weights are hand-selected and have
+not been calibrated on a labeled population.

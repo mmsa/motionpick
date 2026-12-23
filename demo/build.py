@@ -5,7 +5,7 @@ root = Path(__file__).resolve().parents[1]
 out = root / "build/demo"
 out.mkdir(parents=True, exist_ok=True)
 client = "\n".join((root / "motionpick" / name).read_text()
-                   for name in ("assessment.cjs", "interaction.js"))
+                   for name in ("assessment.cjs", "behavior.js", "interaction.js"))
 template = (root / "demo/index.html").read_text()
 (out / "index.html").write_text(template.replace("/* CLIENT */", client)
                                .replace("<!-- LICENSE -->", "<!--\n" + (root / "LICENSE").read_text() + "-->"))

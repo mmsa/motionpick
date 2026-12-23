@@ -15,6 +15,7 @@ def main():
     target = args.directory / "motionpick-assess.js"
     package = files("motionpick")
     target.write_bytes(b"(() => {\n" + package.joinpath("assessment.cjs").read_bytes()
+                       + package.joinpath("behavior.js").read_bytes()
                        + package.joinpath("interaction.js").read_bytes() + b"\n})();\n")
     print(target)
 

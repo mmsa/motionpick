@@ -16,3 +16,10 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(summary['unverified_records'], 1)
         with self.assertRaises(ValueError):
             report(records, [{**labels[0], 'evidence':'model_prediction'}])
+
+    def test_versions_stay_separate(self):
+        record = dict(id='a', assessment=dict(version='interaction-v2-experimental', verdict='agent_like'))
+        label = dict(id='a', label='agent', operator_group='A', evidence='controlled_agent')
+        self.assertEqual(report([record], [label])['agent_recall'], 1)
+        with self.assertRaises(ValueError):
+            report([record, dict(id='b', assessment=dict(version='interaction-v1', verdict='agent_like'))], [])

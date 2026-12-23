@@ -66,7 +66,11 @@ for (const form of ordinary ? [document.querySelector(ordinary)] : document.quer
       label.append(consent, ' Optional: share aggregate interaction counts and the experimental assessment with the MotionPick maintainer for model training and evaluation when I submit. Excludes typed text, key names, form fields and raw event traces.');
       form.insertAdjacentElement('afterend', label);
     }
-    const snapshot = () => assessInteraction({...summary});
+    const behavior = script.dataset.scoring === 'v2' ? trackBehavior(form) : null;
+    const snapshot = () => {
+      const base = assessInteraction({...summary});
+      return behavior ? assessBehavior(base, behavior()) : base;
+    };
     const api = window.MotionPick ??= {};
     const readers = api.interactionReaders ??= new WeakMap();
     readers.set(form, snapshot);

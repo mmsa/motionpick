@@ -11,11 +11,13 @@ def proportion(n, d):
 
 def report(records, labels):
     by_id = {}
+    versions = set()
     for row in records:
         if row['id'] in by_id:
             raise ValueError("Duplicate record ID")
-        if row['assessment']['version'] != 'interaction-v1':
-            raise ValueError("Use interaction-v1 records only")
+        versions.add(row['assessment']['version'])
+        if len(versions) != 1 or not versions <= {'interaction-v1', 'interaction-v2-experimental'}:
+            raise ValueError("Use one supported interaction version per report")
         verdict = row['assessment']['verdict']
         if verdict not in ('human_like', 'agent_like', 'inconclusive'):
             raise ValueError("Invalid verdict")
